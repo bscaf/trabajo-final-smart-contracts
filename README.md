@@ -6,8 +6,6 @@ Intro a la Programación y Análisis de Smart Contracts, DC UBA, 2º cuatrimestr
 - **C1 · Missing UTxO authentication** (Cardano): un validator que confía en un UTxO de oráculo
   sin verificar su origen.
 
-El informe está en `docs/informe.md`.
-
 ## Correrlo
 
 Con la imagen del curso (`curso-sc`), desde la raíz de este repo:
@@ -32,4 +30,3 @@ Cada archivo empieza con el comando exacto que lo produjo.
 | `cardano/validators/` | Los validators y la minting policy, con sus tests |
 | `cardano/salidas/` | Salidas reales de `aiken check` (ExUnits, property tests) |
 | `referencia/` | Código de terceros usado como fuente (no se compila) |
-| `docs/` | Informe y presentación |

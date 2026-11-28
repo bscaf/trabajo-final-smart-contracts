@@ -3,13 +3,13 @@ $ forge test --match-path test/LibertifyVaultFixed.t.sol -vvvv
 No files changed, compilation skipped
 
 Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] test_Exploit_FallaContraElFix() (gas: 1316512)
+[PASS] test_Exploit_FallaContraElFix() (gas: 1311764)
 Traces:
-  [1396112] LibertifyVaultFixedTest::test_Exploit_FallaContraElFix()
+  [1351564] LibertifyVaultFixedTest::test_Exploit_FallaContraElFix()
     ├─ [180224] → new Router@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
     │   └─ ← [Return] 900 bytes of code
-    ├─ [441928] → new LibertifyVaultFixed@0x2e234DAe75C793f67A35089C9d99245E1C58470b
-    │   └─ ← [Return] 2205 bytes of code
+    ├─ [459947] → new LibertifyVaultFixed@0x2e234DAe75C793f67A35089C9d99245E1C58470b
+    │   └─ ← [Return] 2295 bytes of code
     ├─ [117563] → new EjecutorHonesto@0xF62849F9A0B5Bf2913b396098F7c7019b51A820a
     │   └─ ← [Return] 587 bytes of code
     ├─ [0] VM::addr(<pk>) [staticcall]
@@ -20,7 +20,7 @@ Traces:
     │   └─ ← [Return]
     ├─ [0] VM::prank(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6])
     │   └─ ← [Return]
-    ├─ [98953] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorHonesto: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
+    ├─ [76713] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorHonesto: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
     │   ├─ [23350] Router::swap{value: 100000000000000000000}(EjecutorHonesto: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
     │   │   ├─ [7796] EjecutorHonesto::callBytes{value: 100000000000000000000}(LibertifyVaultFixed: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
     │   │   │   ├─ [55] Router::receive{value: 100000000000000000000}()
@@ -34,11 +34,11 @@ Traces:
     │   └─ ← [Return] 1298 bytes of code
     ├─ [0] VM::expectRevert(ReentrantCall())
     │   └─ ← [Return]
-    ├─ [96212] EjecutorMalicioso::atacar(100000000000000000000 [1e20], 100000000000000000000 [1e20])
-    │   ├─ [66441] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   ├─ [38320] Router::swap{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   │   ├─ [30302] EjecutorMalicioso::fallback{value: 100000000000000000000}(LibertifyVaultFixed: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
-    │   │   │   │   ├─ [659] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    ├─ [76108] EjecutorMalicioso::atacar(100000000000000000000 [1e20], 100000000000000000000 [1e20])
+    │   ├─ [46337] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   ├─ [38298] Router::swap{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   │   ├─ [30280] EjecutorMalicioso::fallback{value: 100000000000000000000}(LibertifyVaultFixed: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
+    │   │   │   │   ├─ [637] LibertifyVaultFixed::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
     │   │   │   │   │   └─ ← [Revert] ReentrantCall()
     │   │   │   │   └─ ← [Revert] ReentrantCall()
     │   │   │   └─ ← [Revert] ReentrantCall()
@@ -46,12 +46,12 @@ Traces:
     │   └─ ← [Revert] ReentrantCall()
     ├─ [0] VM::prank(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6])
     │   └─ ← [Return]
-    ├─ [54380] LibertifyVaultFixed::exit()
+    ├─ [34140] LibertifyVaultFixed::exit()
     │   ├─ [0] alice::fallback{value: 100000000000000000000}()
     │   │   └─ ← [Stop]
     │   └─ ← [Return] 100000000000000000000 [1e20]
     └─ ← [Stop]
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.61ms (913.23µs CPU time)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.07ms (616.40µs CPU time)
 
-Ran 1 test suite in 24.20ms (1.61ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+Ran 1 test suite in 15.51ms (1.07ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)

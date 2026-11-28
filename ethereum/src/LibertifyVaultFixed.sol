@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.26;
+pragma solidity ^0.8.26;
 
 // =============================================================================================
 // LibertifyVaultFixed: LibertifyVault con un lock de reentrancy en `deposit` y en `exit`.
+// El lock vive en transient storage (EIP-1153): se borra solo al terminar la transacción y
+// cada acceso cuesta 100 de gas. Con un `bool` en storage común, el lock costaba +2.685 de gas
+// en `deposit` y +18.068 en `exit`; en transient cuesta +345 y +276 (salidas/gas-report.txt).
+//
+// Implementación base: `ReentrancyGuardTransient` de OpenZeppelin Contracts v5.4.0
+//   https://github.com/OpenZeppelin/openzeppelin-contracts/blob/v5.4.0/contracts/utils/ReentrancyGuardTransient.sol
+// Se usa el mismo slot y la misma lógica. La diferencia es que OpenZeppelin accede al slot a
+// través de su librería `TransientSlot`, y acá se escribe `tload`/`tstore` directo, para no
+// agregar dependencias al repo.
 //
 // Por qué un lock y no CEI (que fue el fix del taller de la Clase 7): las shares dependen de
 // `returnAmount`, lo que dio el swap, y eso se sabe recién DESPUÉS de la llamada externa. No se
@@ -20,18 +29,44 @@ contract LibertifyVaultFixed {
     uint256 public totalSupply;
     mapping(address => uint256) public balanceOf;
 
-    bool private locked; // FIX
+    //
+    // El transient storage es un espacio aparte del storage común, organizado igual: 2^256
+    // slots de 32 bytes, todos en 0 al empezar cada transacción. 
+    // Solidity 0.8.26 todavía no tiene variables `transient`, así que no asigna el slot solo: lo elegimos nosotros y lo usamos con `tload`/`tstore`.
+    // Nota: esto es medio jugado, y hubo exploits que se aprovecharon de mal uso de transient storage
+
+    // Por qué un hash y no el slot 0: si dos partes del código (este contrato, uno que herede de
+    // él, una librería) usaran el mismo slot para cosas distintas, se pisarían entre sí. Un slot
+    // derivado de un nombre único hace que esa colisión sea prácticamente imposible.
+    // convención de ERC-7201 ("namespaced storage"), la misma que usa OpenZeppelin:
+    //   keccak256(abi.encode(uint256(keccak256("openzeppelin.storage.ReentrancyGuard")) - 1)) & ~bytes32(uint256(0xff))
+
+    // Acá usamos solo un slot con un único propósito así que slot 0 también andaría; usamos el de
+    // OpenZeppelin para que siga l aimplementación de referencia, no vayamos a obviar algún problema de srguridad
+    bytes32 private constant LOCK_SLOT = 0x9b779b17422d0df92223018b32b4d1fa46e071723d6817e2486d003becc55f00;
 
     error ZeroDeposit();
     error TransferFailed();
     error ReentrantCall(); // FIX
 
     /// FIX: si alguien vuelve a entrar mientras `deposit` o `exit` están en curso, revierte.
+    /// Equivale a `_nonReentrantBefore` + `_nonReentrantAfter` de `ReentrancyGuardTransient`.
     modifier nonReentrant() {
-        if (locked) revert ReentrantCall();
-        locked = true;
+        uint256 locked;
+        assembly {
+            locked := tload(LOCK_SLOT) // 1. ¿hay una llamada en curso? (0 = no)
+        }
+        if (locked != 0) revert ReentrantCall();
+        assembly {
+            tstore(LOCK_SLOT, 1) // 2. marca "en curso": desde acá, cualquier reentrada revierte
+        }
         _;
-        locked = false;
+        assembly {
+            // 3. libera el lock. El transient se borra solo al terminar la transacción, pero hay
+            //    que liberarlo igual: si no, una segunda llamada legítima dentro de la MISMA
+            //    transacción (por ejemplo, un contrato que deposita dos veces seguidas) revertiría.
+            tstore(LOCK_SLOT, 0)
+        }
     }
 
     constructor(IRouter _router) {

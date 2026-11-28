@@ -17,3 +17,5 @@ run forge-test.txt         forge test -vv
 run poc-vulnerable.txt     forge test --match-path test/LibertifyVault.t.sol --match-test test_Exploit -vvvv
 run poc-fixed.txt          forge test --match-path test/LibertifyVaultFixed.t.sol -vvvv
 run slither-vulnerable.txt slither src/LibertifyVault.sol
+run slither-fixed.txt      slither src/LibertifyVaultFixed.sol
+run gas-report.txt         forge test --gas-report
