@@ -1,0 +1,31 @@
+Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest priority). Use --compile-force-framework to override.
+'forge clean' running (wd: /curso/ethereum)
+'forge config --json' running
+'forge build --build-info --deny never src/LibertifyVault.sol' running (wd: /curso/ethereum)
+INFO:Detectors:
+Detector: reentrancy-no-eth
+Reentrancy in LibertifyVault.deposit(address) (src/LibertifyVault.sol#35-48):
+	External calls:
+	- router.swap(executor) (src/LibertifyVault.sol#40)
+	State variables written after the call(s):
+	- totalAssets += msg.value (src/LibertifyVault.sol#47)
+	LibertifyVault.totalAssets (src/LibertifyVault.sol#24) can be used in cross function reentrancies:
+	- LibertifyVault.deposit(address) (src/LibertifyVault.sol#35-48)
+	- LibertifyVault.exit() (src/LibertifyVault.sol#51-61)
+	- LibertifyVault.totalAssets (src/LibertifyVault.sol#24)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-2
+INFO:Detectors:
+Detector: reentrancy-benign
+Reentrancy in LibertifyVault.deposit(address) (src/LibertifyVault.sol#35-48):
+	External calls:
+	- router.swap(executor) (src/LibertifyVault.sol#40)
+	State variables written after the call(s):
+	- balanceOf[msg.sender] += shares (src/LibertifyVault.sol#46)
+	- totalSupply = supply + shares (src/LibertifyVault.sol#45)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+INFO:Detectors:
+Detector: low-level-calls
+Low level call in LibertifyVault.exit() (src/LibertifyVault.sol#51-61):
+	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVault.sol#59)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+INFO:Slither:src/LibertifyVault.sol analyzed (2 contracts with 102 detectors), 3 result(s) found

@@ -1,0 +1,327 @@
+<title>Libertify paso a paso</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: cuaderno de auditoría en una columna. Cada sección responde una pregunta del flujo; los diagramas de secuencia son la pieza central. Misma familia visual que la bitácora. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --fg: #171b26;
+  --muted: #5b6275;
+  --line: #d9dde6;
+  --accent: #3b4fd8;
+  --accent-soft: #e6e9fb;
+  --ok: #23804f;
+  --ok-soft: #e3f3ea;
+  --now: #a8620b;
+  --now-soft: #fbefdc;
+  --todo: #5b6275;
+  --todo-soft: #eceef3;
+  --bad: #b3322b;
+  --bad-soft: #f9e4e2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141c; --surface: #191d28; --fg: #e6e8f0; --muted: #9aa1b5; --line: #2b3042;
+    --accent: #8f9cff; --accent-soft: #222842; --ok: #6fd09a; --ok-soft: #173326;
+    --now: #f0ad5c; --now-soft: #36290f; --todo: #a3a9bb; --todo-soft: #232838;
+    --bad: #f08a83; --bad-soft: #3a1c1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141c; --surface: #191d28; --fg: #e6e8f0; --muted: #9aa1b5; --line: #2b3042;
+  --accent: #8f9cff; --accent-soft: #222842; --ok: #6fd09a; --ok-soft: #173326;
+  --now: #f0ad5c; --now-soft: #36290f; --todo: #a3a9bb; --todo-soft: #232838;
+  --bad: #f08a83; --bad-soft: #3a1c1a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap {
+  max-width: 860px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem 4rem;
+  display: grid; gap: 2.5rem;
+}
+header, section { display: grid; gap: 0.9rem; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.5rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.4rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+p, li { max-width: 68ch; }
+a { color: var(--accent); }
+code { font-family: var(--font-mono); font-size: 0.85em; background: var(--todo-soft); padding: 0.05em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.lead { color: var(--muted); font-size: 1.05rem; }
+.q { font-family: var(--font-mono); font-size: 0.78rem; color: var(--accent); letter-spacing: 0.04em; }
+
+.thesis { background: var(--accent-soft); border-radius: 8px; padding: 1rem 1.15rem; display: grid; gap: 0.5rem; }
+.thesis p { font-family: var(--font-display); font-size: 1.12rem; font-weight: 500; }
+
+.steps { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.steps li { display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.6rem; align-items: baseline; max-width: none; }
+.steps .k { font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent); font-weight: 500; }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; font-family: var(--font-mono); font-size: 0.8rem; color: var(--fg); }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+.code { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.code pre { margin: 0; padding: 0.9rem 1rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.55; }
+.code .c { color: var(--muted); }
+.code .hl { background: var(--bad-soft); color: var(--bad); }
+
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
+
+.ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+.ledger div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 0.9rem; display: grid; gap: 0.2rem; }
+.ledger .v { font-family: var(--font-mono); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.ledger .gain { color: var(--bad); }
+
+.road { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.road li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.65rem 0.9rem; display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; max-width: none; }
+.road .what { flex: 1 1 260px; min-width: 0; }
+.road .pt { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.chip { font-family: var(--font-mono); font-size: 0.74rem; padding: 0.12rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+.chip.hecho { background: var(--ok-soft); color: var(--ok); }
+.chip.ahora { background: var(--now-soft); color: var(--now); }
+.chip.falta { background: var(--todo-soft); color: var(--todo); }
+
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
+.dir div { border-top: 3px solid var(--line); padding-top: 0.5rem; display: grid; gap: 0.25rem; }
+.dir div.src { border-top-color: var(--accent); }
+.dir div.mock { border-top-color: var(--ok); }
+.dir div.att { border-top-color: var(--bad); }
+.dir code { justify-self: start; }
+
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 1rem; display: grid; gap: 0.3rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Trabajo final · E6 Reentrancy · caso real</div>
+    <h1>Libertify paso a paso</h1>
+    <p class="lead">Quién llama a quién, quién elige cada dato y qué estamos construyendo. Se actualiza a medida que avanza el trabajo. Las dudas que van saliendo están en la <a href="https://claude.ai/artifact/WHY2cSiowaMY7C8sLzytw4">bitácora</a>.</p>
+    <div class="thesis">
+      <span class="eyebrow">La idea en una frase</span>
+      <p>El vault saca una foto de cuánto vale, le pasa el control a código ajeno y, a la vuelta, mezcla esa foto vieja con un total de shares nuevo. Si alguien volvió a entrar en el medio, las cuentas dan de más.</p>
+    </div>
+  </header>
+
+  <section>
+    <span class="q">¿Qué pide el enunciado?</span>
+    <h2>La condición de E6</h2>
+    <p>Como la reentrancy se vio a fondo en clase, el ejemplo del punto 3 tiene que <b>reproducir, simplificado, un incidente real</b>, y el VaultVulnerable de la Clase 7 no vale. Elegimos Libertify (Polygon, julio de 2023). Además del ejemplo, para cada vulnerabilidad: un test que la demuestre, el fix con el mismo test dado vuelta y su costo, Slither antes y después con la salida corrida por nosotros, y el análogo en Cardano.</p>
+    <p>La pregunta guía del punto 6 encaja con este caso: <i>sobre el caso real, ¿dispara el mismo detector que en el taller?</i> En el taller, la llamada externa mandaba ETH. En Libertify no.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Quiénes participan?</span>
+    <h2>Los actores del caso real</h2>
+    <div class="table"><table>
+      <thead><tr><th>Actor</th><th>Qué es</th><th>Quién lo controla</th></tr></thead>
+      <tbody>
+        <tr><td><b>LibertiVault</b></td><td>El fondo: recibe depósitos, emite shares (cuotapartes) y paga en proporción al salir.</td><td>Libertify</td></tr>
+        <tr><td><b>Router de 1inch</b></td><td>Contrato de terceros que ejecuta swaps (cambios de un token por otro). Su dirección está fija en el vault.</td><td>1inch</td></tr>
+        <tr><td><b>Ejecutor</b></td><td>El contrato al que el router le pasa el control para que haga el swap. Es el primer campo de <code>data</code>.</td><td><b>El que deposita</b></td></tr>
+        <tr><td><b>Atacante</b></td><td>Un contrato que se pone a sí mismo como ejecutor.</td><td>El atacante</td></tr>
+        <tr><td>Aave</td><td>Préstamo flash: le presta al atacante 5M de USDT por la duración de la transacción. No es parte del bug: solo pone el capital.</td><td>Aave</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <span class="q">¿Por qué no alcanza con fijar la dirección del router?</span>
+    <h2>Dirección fija, órdenes del usuario</h2>
+    <p>Fijar la dirección asegura <b>a quién</b> llama el vault. No asegura <b>qué le pide</b>: el pedido es <code>data</code>, un parámetro de <code>deposit</code> que escribe el que deposita. El vault lo revisa en parte y lo reenvía tal cual.</p>
+    <div class="code"><pre><span class="c">// LibertiAggregationRouterV4.sol, L34: el primer campo (el ejecutor) se descarta</span>
+(<span class="hl">,</span> SwapDescription memory desc, ) = abi.decode(data[4:], (<span class="hl">address</span>, SwapDescription, bytes));
+<span class="c">// valida desc.dstReceiver, desc.amount, desc.srcToken, desc.dstToken. Al ejecutor, no.</span>
+
+<span class="c">// L74: a quién llama, fijo. Qué le pide, el usuario.</span>
+(bool success, bytes memory returndata) = AGGREGATION_ROUTER_V4.call(data);</pre></div>
+    <p>El router de 1inch obedece: le pasa el control al ejecutor que dice <code>data</code>. Si el ejecutor es el atacante, el control vuelve al atacante a mitad de <code>deposit</code>.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Cómo fue el ataque real?</span>
+    <h2>La traza del PoC</h2>
+    <p>Reconstruido a partir de la traza de <code>evm-hack-registry/output.txt</code>. Los números de línea son de ese archivo. Sirve como fuente para contar el ataque, <b>no</b> como salida de herramienta para el informe: esa la tenemos que correr nosotros.</p>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant A as Atacante
+    participant V as LibertiVault
+    participant R as Router 1inch
+    A->>V: deposit(0.001 WETH, data) [1647]
+    activate V
+    Note over V: nav = foto del valor del fondo
+    V->>R: swap(caller = Atacante, desc) [1690]
+    activate R
+    R->>A: le pasa el control al ejecutor [1699]
+    activate A
+    A->>V: deposit(...) otra vez [1700]
+    Note over V: deposito de adentro completo, acuña shares [1798]
+    V-->>A: vuelve
+    A->>R: 2.5M USDT como resultado del swap [1809]
+    deactivate A
+    R->>V: 2.5M USDT [1824]
+    deactivate R
+    Note over V: lee totalSupply (ya incluye lo de adentro)<br/>divide por la foto vieja de nav<br/>acuña shares de mas [1854]
+    deactivate V
+    A->>V: exit() [1865]
+    V-->>A: su parte de WETH y USDT
+</pre></div>
+    <p class="caption">Según la traza, al final el atacante tiene 123,84 WETH y 56.234 USDT de ganancia neta, después de devolver los dos préstamos.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Qué nos quedamos del original y qué no?</span>
+    <h2>La simplificación</h2>
+    <div class="table"><table>
+      <thead><tr><th>Paso</th><th>Original</th><th>Nuestro <code>LibertifyVault</code></th></tr></thead>
+      <tbody>
+        <tr><td>1. Foto</td><td><code>nav = getNavInNumeraire(...)</code> (L149)</td><td><code>nav = totalAssets</code></td></tr>
+        <tr><td>2. Llamada externa</td><td><code>userSwap</code> → <code>AGGREGATION_ROUTER_V4.call(data)</code></td><td><code>router.swap(executor)</code></td></tr>
+        <tr><td>3. Lectura tardía</td><td><code>supply = totalSupply()</code> (L387)</td><td><code>supply = totalSupply</code></td></tr>
+        <tr><td>4. Cálculo</td><td><code>supply × valor / nav</code> (L398)</td><td><code>supply × msg.value / nav</code></td></tr>
+        <tr><td>Salida</td><td><code>exit()</code> en proporción (L170)</td><td><code>exit()</code> en proporción</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Lo que sacamos</b>, porque no hace al bug: los dos tokens ERC-20 (usamos ETH, como el Vault de la Clase 6), el precio de Chainlink, el swap en sí (nuestra llamada no mueve fondos: solo marca el momento en que el control sale del vault), fees, owner, lista de sanciones, límites y proxies.</p>
+    <h3>Por qué <code>nav</code> es un contador y no el saldo</h3>
+    <p>Si <code>nav</code> fuera <code>address(this).balance</code>, el ETH del depósito de afuera ya estaría en el saldo cuando el atacante vuelve a entrar. El depósito de adentro recibiría shares de menos y el de afuera de más, en la misma medida: con números, el ataque da <b>ganancia cero</b>. En Libertify, lo que aportaba el depósito de afuera llegaba durante el swap, o sea después de la reentrada. El contador <code>totalAssets</code>, que se actualiza al final de <code>deposit</code>, reproduce eso: cuando el atacante vuelve a entrar, lo de afuera todavía no está contado.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Dónde va cada cosa, y por qué?</span>
+    <h2>Lo auditado y su entorno</h2>
+    <div class="dir">
+      <div class="src"><code>src/</code><b>Lo que se audita</b><span>El vault. Es lo único que es "nuestro sistema", y sobre esto se corre Slither.</span></div>
+      <div class="mock"><code>test/mocks/</code><b>El entorno simulado</b><span>El router: en la realidad es de terceros (1inch) y ya está desplegado. El vault solo conoce su interfaz. También el ejecutor honesto.</span></div>
+      <div class="att"><code>test/attackers/</code><b>El adversario</b><span>El ejecutor malicioso que vuelve a entrar.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="q">¿Cómo es un depósito normal?</span>
+    <h2>El flujo honesto (ya funciona)</h2>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+    participant U as Alice
+    participant V as LibertifyVault
+    participant R as Router
+    participant E as EjecutorHonesto
+    U->>V: deposit{100 ETH}(honesto)
+    activate V
+    Note over V: nav = totalAssets
+    V->>R: swap(honesto)
+    R->>E: callBytes()
+    E-->>R: no hace nada
+    R-->>V: vuelve
+    Note over V: supply = totalSupply (nadie entró)<br/>shares = supply × 100 / nav
+    deactivate V
+</pre></div>
+    <p class="caption"><code>forge test</code>: 4/4. Primer depósito 1 share por wei, segundo depósito proporcional, <code>exit()</code> devuelve lo depositado, depositar sin ETH revierte.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Qué va a hacer el atacante?</span>
+    <h2>El flujo del ataque (ya funciona)</h2>
+    <p>El mismo camino, con una sola diferencia: el ejecutor es un contrato del atacante (<code>test/attackers/EjecutorMalicioso.sol</code>), y su <code>fallback()</code> vuelve a llamar a <code>deposit</code> antes de que el vault lea <code>supply</code>.</p>
+    <ul>
+      <li><b>Por dónde entra:</b> el router llama a <code>callBytes(...)</code> (la firma de 1inch). El atacante no define esa función, así que la llamada cae en su <code>fallback()</code>, igual que en el PoC real.</li>
+      <li><b>Para qué es <code>payable</code>:</b> para cobrar. <code>receive()</code> recibe el ETH que manda <code>exit()</code>. El router no le manda ETH al ejecutor.</li>
+      <li><b>El freno:</b> el depósito de adentro también pasa por el router y vuelve a caer en el <code>fallback()</code>. El booleano <code>yaEntro</code> corta ahí. En el PoC real, <code>nonce % 2</code>.</li>
+    </ul>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+    participant X as Atacante
+    participant V as LibertifyVault
+    participant R as Router
+    Note over V: Alice ya depositó 100 ETH<br/>totalAssets = 100, totalSupply = 100
+    X->>V: deposit{100 ETH}(atacante)
+    activate V
+    Note over V: nav = 100 (foto)
+    V->>R: swap(atacante)
+    R->>X: callBytes(), cae en fallback()
+    activate X
+    X->>V: deposit{100 ETH}(atacante) otra vez
+    Note over V: nav = 100, supply = 100<br/>recibe 100 shares (justo)<br/>totalAssets = 200, totalSupply = 200
+    V-->>X: vuelve
+    deactivate X
+    R-->>V: vuelve
+    Note over V: supply = 200 (nuevo), nav = 100 (viejo)<br/>shares = 200 × 100 / 100 = 200<br/>lo justo eran 100
+    deactivate V
+    X->>V: exit()
+    V-->>X: 300 de 400 shares × 300 ETH = 225 ETH
+</pre></div>
+    <div class="ledger">
+      <div><span class="eyebrow">Atacante pone</span><span class="v">200 ETH</span></div>
+      <div><span class="eyebrow">Atacante saca</span><span class="v gain">225 ETH</span></div>
+      <div><span class="eyebrow">A Alice le queda</span><span class="v gain">75 de 100 ETH</span></div>
+    </div>
+    <h3>Cómo afecta a las cuentas: el tipo de cambio</h3>
+    <p><code>shares = msg.value × (supply / nav)</code>. El cociente <code>supply / nav</code> es cuántas shares te dan por cada ETH. En un vault sano no cambia con los depósitos.</p>
+    <div class="table"><table>
+      <thead><tr><th>Momento</th><th>supply</th><th>nav</th><th>Shares por ETH</th></tr></thead>
+      <tbody>
+        <tr><td>Antes del ataque</td><td class="num">100</td><td class="num">100</td><td class="num">1</td></tr>
+        <tr><td>Después del depósito de adentro</td><td class="num">200</td><td class="num">200</td><td class="num">1</td></tr>
+        <tr><td>Lo que usa el depósito de afuera</td><td class="num">200 (nuevo)</td><td class="num">100 (viejo)</td><td class="num">2</td></tr>
+      </tbody>
+    </table></div>
+    <p>Con un vault de valor <code>V</code> y un depósito de adentro <code>Y</code>, el de afuera recibe <code>(V + Y) / V</code> veces lo justo. En el caso real, el depósito de adentro fue de unas 7,7 veces el vault, así que el factor da cerca de ×8,7 (cuentas propias, sobre los números del análisis del PoC). Por eso el atacante necesitó un préstamo flash.</p>
+    <p class="caption">Confirmado por <code>test_Exploit_ReentradaAcunaSharesDeMas</code>: la traza (<code>salidas/poc-vulnerable.txt</code>) muestra 100 shares para el depósito de adentro, 200 para el de afuera, 225 ETH para el atacante y 75 para Alice.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Lo ve Slither?</span>
+    <h2>Slither sobre el vulnerable</h2>
+    <p>Predicción: "no la va a detectar, porque ignora la implementación externa del swap". Resultado: <b>la detecta</b>, porque Slither no necesita esa implementación. Supone que cualquier llamada externa puede volver a entrar y mira qué variables se leen y se escriben alrededor de ella.</p>
+    <div class="table"><table>
+      <thead><tr><th>Detector</th><th>Severidad</th><th>Sobre qué</th><th>Lectura</th></tr></thead>
+      <tbody>
+        <tr><td><code>reentrancy-no-eth</code></td><td>Medium</td><td><code>totalAssets</code>: leída antes de la llamada, escrita después</td><td>La variable correcta: es la foto vieja (<code>nav</code>). La explicación que da ("cross function: exit") es genérica.</td></tr>
+        <tr><td><code>reentrancy-benign</code></td><td>Low</td><td><code>totalSupply</code>, <code>balanceOf</code>: escritas después, no leídas antes</td><td>Marca como benigna la otra mitad del bug.</td></tr>
+        <tr><td><code>low-level-calls</code></td><td>Info</td><td>el <code>call</code> de <code>exit</code></td><td>Ruido.</td></tr>
+      </tbody>
+    </table></div>
+    <p>No es el <code>reentrancy-eth</code> del taller, porque la llamada no manda ETH. La regla de Slither es por variable: leída antes y escrita después va a Medium, y escrita después sin leerse antes va a Low (así está en <code>reentrancy_read_before_write.py</code> y <code>reentrancy_benign.py</code>). No ve el bug como tal, que es que <code>nav</code> y <code>totalSupply</code> son de momentos distintos. Salida completa en <code>salidas/slither-vulnerable.txt</code>.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Qué falta?</span>
+    <h2>Hoja de ruta de E6</h2>
+    <ul class="road">
+      <li><span class="chip hecho">hecho</span><span class="what">Fuentes de Libertify: fragmento del libro, código verificado y PoC de evm-hack-registry, en <code>../referencia/libertify/</code></span><span class="pt">fuente</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Vault vulnerable mínimo, <code>src/LibertifyVault.sol</code></span><span class="pt">punto 3</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Router mock, ejecutor honesto y tests del flujo normal (4/4)</span><span class="pt">punto 3</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Atacante en <code>test/attackers/</code> y el test que explota (5/5, traza en <code>salidas/poc-vulnerable.txt</code>)</span><span class="pt">punto 4</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Slither sobre el vulnerable: <code>reentrancy-no-eth</code> (Medium) y <code>reentrancy-benign</code> (Low), en <code>salidas/slither-vulnerable.txt</code></span><span class="pt">punto 6</span></li>
+      <li><span class="chip ahora">sigue</span><span class="what">Dos fixes, <code>nonReentrant</code> y CEI, y el test dado vuelta</span><span class="pt">punto 5</span></li>
+      <li><span class="chip falta">falta</span><span class="what"><code>forge test --gas-report</code> antes y después, y qué uso legítimo prohíbe cada fix</span><span class="pt">punto 5</span></li>
+      <li><span class="chip falta">falta</span><span class="what">Slither sobre los fixes y la lectura: ¿la ve, no la ve o ve otra cosa?</span><span class="pt">punto 6</span></li>
+      <li><span class="chip falta">falta</span><span class="what">Puntos 1, 2 y 7 en el informe</span><span class="pt">informe</span></li>
+    </ul>
+  </section>
+
+  <footer>
+    <span>Fuentes: <i>Mastering Ethereum</i> 2ª ed., cap. 9, "Real-world example: Libertify"; código verificado de <code>0x9c80a455…a447b</code> (Polygon); <a href="https://github.com/sanbir/evm-hack-registry/tree/66c7e76e6d02fc89a139ef139fb9bcb1fb5514a1/2023-07-Libertify_exp">evm-hack-registry, 2023-07-Libertify_exp</a>.</span>
+    <span>El monto perdido no coincide entre fuentes: el libro dice USD 400.000 y el PoC, ~USD 452K.</span>
+  </footer>
+</div>
