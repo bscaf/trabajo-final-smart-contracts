@@ -3,25 +3,31 @@ pragma solidity ^0.8.26;
 
 // =============================================================================================
 // LibertifyVault: versión mínima y VULNERABLE de LibertiVault (Polygon, julio de 2023).
+//
+// Se conserva el orden de los pasos de `deposit`, que es donde está el bug:
+//   1. Saca la foto del valor del vault (`nav`), sin contar lo que se está depositando.
+//   2. Hace el swap a través de un router de dirección fija. El router le pasa los fondos y el
+//      control a un "ejecutor" que elige el que deposita, y le informa al vault cuánto volvió.
+//   3. Recién DESPUÉS lee `totalSupply` y calcula las shares con lo que dio el swap.
+//
+// Como en el original, el valor del depósito se conoce recién en el paso 2: las shares NO se
+// pueden calcular antes de la llamada externa (no se puede aplicar CEI).
+//
 // Simplificaciones:
-//   - ETH en vez de dos tokens ERC-20. En el original, la llamada externa es un swap; acá no
-//     mueve fondos: solo marca el momento en que el control sale del vault.
-//   - `nav` es un contador (`totalAssets`) que se actualiza al final de `deposit`. En el
-//     original es el valor de los saldos según Chainlink, y lo depositado entra durante el
-//     swap. En los dos casos, cuando se vuelve a entrar, lo que deposita la llamada de afuera
-//     todavía no está contado.
+//   - ETH en vez de dos tokens ERC-20. Se "swapea" todo el depósito, no una parte.
+//   - Sin precio de Chainlink: `nav` es el saldo de ETH del vault.
 //   - No hay fees, owner, lista de sanciones, límites ni proxies.
 // =============================================================================================
 
-/// El router externo (1inch en el original). Tiene dirección fija, pero llama a quien le digan.
+/// El router externo (1inch en el original). Tiene dirección fija, pero le pasa los fondos y el
+/// control a quien le digan, y devuelve cuánto le mandó de vuelta al vault.
 interface IRouter {
-    function swap(address executor) external;
+    function swap(address executor) external payable returns (uint256 returnAmount);
 }
 
 contract LibertifyVault {
     IRouter public immutable router;
 
-    uint256 public totalAssets; // ETH acreditado: el `nav` del original
     uint256 public totalSupply; // shares emitidas
     mapping(address => uint256) public balanceOf;
 
@@ -35,28 +41,29 @@ contract LibertifyVault {
     function deposit(address executor) external payable returns (uint256 shares) {
         if (msg.value == 0) revert ZeroDeposit();
 
-        uint256 nav = totalAssets; // (1) foto ANTES de la llamada externa
+        uint256 nav = address(this).balance - msg.value; // (1) foto ANTES, sin este depósito
 
-        router.swap(executor); // (2) LLAMADA EXTERNA: el control sale del vault
+        uint256 returnAmount = router.swap{value: msg.value}(executor); // (2) LLAMADA EXTERNA
 
         uint256 supply = totalSupply; // (3) se lee DESPUÉS: si alguien entró, ya cambió
-        shares = (supply == 0) ? msg.value : supply * msg.value / nav;
+        shares = (supply == 0) ? returnAmount : supply * returnAmount / nav;
 
         totalSupply = supply + shares;
         balanceOf[msg.sender] += shares;
-        totalAssets += msg.value;
     }
 
     /// Quema todas las shares del que llama y le paga su parte del vault.
     function exit() external returns (uint256 amount) {
         uint256 shares = balanceOf[msg.sender];
-        amount = shares * totalAssets / totalSupply;
+        amount = shares * address(this).balance / totalSupply;
 
         balanceOf[msg.sender] = 0;
         totalSupply -= shares;
-        totalAssets -= amount;
 
         (bool ok,) = msg.sender.call{value: amount}("");
         if (!ok) revert TransferFailed();
     }
+
+    /// Recibe el resultado del swap, que se lo manda el router.
+    receive() external payable {}
 }

@@ -29,7 +29,7 @@ contract LibertifyVaultTest is Test {
 
         assertEq(shares, 100 ether);
         assertEq(vault.totalSupply(), 100 ether);
-        assertEq(vault.totalAssets(), 100 ether);
+        assertEq(address(vault).balance, 100 ether);
     }
 
     function test_SegundoDepositoRecibeSharesProporcionales() public {
@@ -68,9 +68,9 @@ contract LibertifyVaultTest is Test {
     // PoC: el ataque de Libertify, simplificado
     // ---------------------------------------------------------------------------------------
 
-    /// Alice deposita 100. El atacante hace un depósito de 100 que, durante la llamada al
-    /// router, dispara otro de 100. El de afuera divide la `totalSupply` nueva (200) por la
-    /// foto vieja de `nav` (100) y recibe 200 shares en lugar de 100.
+    /// Alice deposita 100. El atacante hace un depósito de 100 que, durante el swap y antes de
+    /// devolver su resultado, dispara otro de 100. El de afuera divide la `totalSupply` nueva
+    /// (200) por la foto vieja de `nav` (100) y recibe 200 shares en lugar de 100.
     function test_Exploit_ReentradaAcunaSharesDeMas() public {
         vm.prank(alice);
         vault.deposit{value: 100 ether}(address(honesto));

@@ -195,16 +195,23 @@ sequenceDiagram
     <div class="table"><table>
       <thead><tr><th>Paso</th><th>Original</th><th>Nuestro <code>LibertifyVault</code></th></tr></thead>
       <tbody>
-        <tr><td>1. Foto</td><td><code>nav = getNavInNumeraire(...)</code> (L149)</td><td><code>nav = totalAssets</code></td></tr>
-        <tr><td>2. Llamada externa</td><td><code>userSwap</code> → <code>AGGREGATION_ROUTER_V4.call(data)</code></td><td><code>router.swap(executor)</code></td></tr>
+        <tr><td>1. Foto</td><td><code>nav = getNavInNumeraire(...)</code> (L149)</td><td><code>nav = address(this).balance - msg.value</code></td></tr>
+        <tr><td>2. Llamada externa</td><td><code>userSwap</code> → <code>AGGREGATION_ROUTER_V4.call(data)</code></td><td><code>returnAmount = router.swap{value: msg.value}(executor)</code></td></tr>
         <tr><td>3. Lectura tardía</td><td><code>supply = totalSupply()</code> (L387)</td><td><code>supply = totalSupply</code></td></tr>
-        <tr><td>4. Cálculo</td><td><code>supply × valor / nav</code> (L398)</td><td><code>supply × msg.value / nav</code></td></tr>
+        <tr><td>4. Cálculo</td><td><code>supply × valor / nav</code> (L398)</td><td><code>supply × returnAmount / nav</code></td></tr>
         <tr><td>Salida</td><td><code>exit()</code> en proporción (L170)</td><td><code>exit()</code> en proporción</td></tr>
       </tbody>
     </table></div>
-    <p><b>Lo que sacamos</b>, porque no hace al bug: los dos tokens ERC-20 (usamos ETH, como el Vault de la Clase 6), el precio de Chainlink, el swap en sí (nuestra llamada no mueve fondos: solo marca el momento en que el control sale del vault), fees, owner, lista de sanciones, límites y proxies.</p>
-    <h3>Por qué <code>nav</code> es un contador y no el saldo</h3>
-    <p>Si <code>nav</code> fuera <code>address(this).balance</code>, el ETH del depósito de afuera ya estaría en el saldo cuando el atacante vuelve a entrar. El depósito de adentro recibiría shares de menos y el de afuera de más, en la misma medida: con números, el ataque da <b>ganancia cero</b>. En Libertify, lo que aportaba el depósito de afuera llegaba durante el swap, o sea después de la reentrada. El contador <code>totalAssets</code>, que se actualiza al final de <code>deposit</code>, reproduce eso: cuando el atacante vuelve a entrar, lo de afuera todavía no está contado.</p>
+    <p><b>Lo que conservamos y es clave:</b> el valor del depósito se conoce recién con el resultado del swap (<code>returnAmount</code>), o sea después de la llamada externa. Por eso las shares no se pueden calcular antes y el fix no puede ser un simple reordenamiento (CEI).</p>
+    <p><b>Lo que sacamos</b>, porque no hace al bug: los dos tokens ERC-20 (usamos ETH, como el Vault de la Clase 6; el swap es 1:1 y cambia todo el depósito, no una parte), el precio de Chainlink, fees, owner, lista de sanciones, límites y proxies.</p>
+    <h3>Cómo es el swap</h3>
+    <ol>
+      <li>El vault le manda <code>msg.value</code> al router.</li>
+      <li>El router se lo entrega al ejecutor junto con el control (<code>callBytes{value}</code>). En 1inch, el ejecutor también recibe los fondos: <code>srcReceiver</code> era el atacante.</li>
+      <li>El ejecutor le devuelve al router el resultado del swap.</li>
+      <li>El router se lo reenvía al vault y le devuelve cuánto fue: <code>returnAmount</code>.</li>
+    </ol>
+    <p>Mientras dura el swap, el ETH del depósito está fuera del vault. Si el atacante vuelve a entrar en ese momento, el depósito de afuera todavía no está en el saldo, igual que en Libertify. Por eso <code>nav</code> puede ser el saldo real, como en el original.</p>
   </section>
 
   <section>
@@ -228,11 +235,11 @@ sequenceDiagram
     participant E as EjecutorHonesto
     U->>V: deposit{100 ETH}(honesto)
     activate V
-    Note over V: nav = totalAssets
-    V->>R: swap(honesto)
-    R->>E: callBytes()
-    E-->>R: no hace nada
-    R-->>V: vuelve
+    Note over V: nav = saldo - 100
+    V->>R: swap{100 ETH}(honesto)
+    R->>E: callBytes{100 ETH}()
+    E->>R: devuelve 100 ETH (swap 1:1)
+    R->>V: 100 ETH, returnAmount = 100
     Note over V: supply = totalSupply (nadie entró)<br/>shares = supply × 100 / nav
     deactivate V
 </pre></div>
@@ -245,7 +252,8 @@ sequenceDiagram
     <p>El mismo camino, con una sola diferencia: el ejecutor es un contrato del atacante (<code>test/attackers/EjecutorMalicioso.sol</code>), y su <code>fallback()</code> vuelve a llamar a <code>deposit</code> antes de que el vault lea <code>supply</code>.</p>
     <ul>
       <li><b>Por dónde entra:</b> el router llama a <code>callBytes(...)</code> (la firma de 1inch). El atacante no define esa función, así que la llamada cae en su <code>fallback()</code>, igual que en el PoC real.</li>
-      <li><b>Para qué es <code>payable</code>:</b> para cobrar. <code>receive()</code> recibe el ETH que manda <code>exit()</code>. El router no le manda ETH al ejecutor.</li>
+      <li><b>Qué hace con los fondos del swap:</b> el router le manda el ETH del depósito junto con la llamada, y por eso el <code>fallback</code> es <code>payable</code>. El atacante vuelve a entrar primero y recién después devuelve el resultado del swap de afuera.</li>
+      <li><b>Cómo cobra:</b> <code>receive()</code> recibe el ETH que manda <code>exit()</code>.</li>
       <li><b>El freno:</b> el depósito de adentro también pasa por el router y vuelve a caer en el <code>fallback()</code>. El booleano <code>yaEntro</code> corta ahí. En el PoC real, <code>nonce % 2</code>.</li>
     </ul>
     <div class="diagram"><pre class="mermaid">
@@ -253,18 +261,20 @@ sequenceDiagram
     participant X as Atacante
     participant V as LibertifyVault
     participant R as Router
-    Note over V: Alice ya depositó 100 ETH<br/>totalAssets = 100, totalSupply = 100
+    Note over V: Alice ya depositó 100 ETH<br/>saldo = 100, totalSupply = 100
     X->>V: deposit{100 ETH}(atacante)
     activate V
     Note over V: nav = 100 (foto)
-    V->>R: swap(atacante)
-    R->>X: callBytes(), cae en fallback()
+    V->>R: swap{100 ETH}(atacante)
+    R->>X: callBytes{100 ETH}, cae en fallback()
     activate X
+    Note over X: los 100 ETH de afuera están acá, fuera del vault
     X->>V: deposit{100 ETH}(atacante) otra vez
-    Note over V: nav = 100, supply = 100<br/>recibe 100 shares (justo)<br/>totalAssets = 200, totalSupply = 200
+    Note over V: nav = 100, supply = 100<br/>su swap da 100: recibe 100 shares (justo)<br/>saldo = 200, totalSupply = 200
     V-->>X: vuelve
+    X->>R: recién ahora devuelve los 100 ETH del swap de afuera
     deactivate X
-    R-->>V: vuelve
+    R->>V: 100 ETH, returnAmount = 100
     Note over V: supply = 200 (nuevo), nav = 100 (viejo)<br/>shares = 200 × 100 / 100 = 200<br/>lo justo eran 100
     deactivate V
     X->>V: exit()
@@ -292,16 +302,56 @@ sequenceDiagram
   <section>
     <span class="q">¿Lo ve Slither?</span>
     <h2>Slither sobre el vulnerable</h2>
-    <p>Predicción: "no la va a detectar, porque ignora la implementación externa del swap". Resultado: <b>la detecta</b>, porque Slither no necesita esa implementación. Supone que cualquier llamada externa puede volver a entrar y mira qué variables se leen y se escriben alrededor de ella.</p>
+    <p>Slither no sigue la llamada externa: supone que cualquier llamada a otro contrato puede volver a entrar, y mira qué <b>variables de estado</b> se leen y se escriben alrededor de ella. Su regla es por variable: leída antes y escrita después va a Medium (<code>reentrancy_read_before_write.py</code>), y escrita después sin leerse antes va a Low (<code>reentrancy_benign.py</code>).</p>
     <div class="table"><table>
       <thead><tr><th>Detector</th><th>Severidad</th><th>Sobre qué</th><th>Lectura</th></tr></thead>
       <tbody>
-        <tr><td><code>reentrancy-no-eth</code></td><td>Medium</td><td><code>totalAssets</code>: leída antes de la llamada, escrita después</td><td>La variable correcta: es la foto vieja (<code>nav</code>). La explicación que da ("cross function: exit") es genérica.</td></tr>
-        <tr><td><code>reentrancy-benign</code></td><td>Low</td><td><code>totalSupply</code>, <code>balanceOf</code>: escritas después, no leídas antes</td><td>Marca como benigna la otra mitad del bug.</td></tr>
+        <tr><td><code>reentrancy-benign</code></td><td>Low</td><td><code>totalSupply</code>, <code>balanceOf</code>: escritas después de <code>router.swap</code>, no leídas antes</td><td>Es el bug, clasificado como benigno.</td></tr>
+        <tr><td><code>incorrect-equality</code></td><td>Medium</td><td><code>supply == 0</code></td><td>Ruido: es el caso del primer depósito.</td></tr>
         <tr><td><code>low-level-calls</code></td><td>Info</td><td>el <code>call</code> de <code>exit</code></td><td>Ruido.</td></tr>
       </tbody>
     </table></div>
-    <p>No es el <code>reentrancy-eth</code> del taller, porque la llamada no manda ETH. La regla de Slither es por variable: leída antes y escrita después va a Medium, y escrita después sin leerse antes va a Low (así está en <code>reentrancy_read_before_write.py</code> y <code>reentrancy_benign.py</code>). No ve el bug como tal, que es que <code>nav</code> y <code>totalSupply</code> son de momentos distintos. Salida completa en <code>salidas/slither-vulnerable.txt</code>.</p>
+    <p><b>Lectura:</b> la mitad vieja del bug es <code>nav</code>, que sale del saldo (<code>address(this).balance</code>) y no de una variable de estado, así que Slither no la ve. Solo ve la otra mitad, <code>totalSupply</code>, que se lee después de la llamada y por eso le parece inofensiva. Es el caso "detecta otra cosa" del enunciado: el único Medium es ruido. Tampoco es el <code>reentrancy-eth</code> del taller, aunque la llamada ahora sí manda ETH, porque ese detector también necesita una variable leída antes y escrita después.</p>
+    <p class="caption">En una versión anterior, <code>nav</code> era un contador (<code>totalAssets</code>) y Slither daba <code>reentrancy-no-eth</code> (Medium). Ese hallazgo dependía de la simplificación. Ver fichas #19 y #21 de la bitácora. Salida actual en <code>salidas/slither-vulnerable.txt</code>.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Cómo se arregla?</span>
+    <h2>El fix: un lock</h2>
+    <p><code>src/LibertifyVaultFixed.sol</code> es el mismo vault con un modificador <code>nonReentrant</code> en <code>deposit</code> y en <code>exit</code>. El control sigue saliendo hacia el router, pero cualquier intento de volver a entrar revierte.</p>
+    <p><b>Por qué no CEI, que fue el fix del taller:</b> las shares dependen de cuánto dio el swap (<code>returnAmount</code>), y eso se sabe recién después de la llamada externa. No se pueden calcular antes, ni en el original ni en nuestro vault. El libro coincide: <i>"the core problem was the lack of reentrancy protection"</i>.</p>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+    participant X as Atacante
+    participant V as LibertifyVaultFixed
+    participant R as Router
+    X->>V: deposit{100 ETH}(atacante)
+    activate V
+    Note over V: locked = true
+    V->>R: swap{100 ETH}(atacante)
+    R->>X: callBytes{100 ETH}, cae en fallback()
+    X->>V: deposit{100 ETH}(atacante) otra vez
+    V--xX: revert ReentrantCall()
+    X--xR: revert
+    R--xV: revert
+    V--xX: revierte toda la transacción
+    deactivate V
+</pre></div>
+    <p class="caption"><code>test_Exploit_FallaContraElFix</code>, el único test de <code>LibertifyVaultFixed.t.sol</code>, espera el revert y además comprueba que el atacante sigue con sus 200 ETH y que Alice recupera sus 100. Sin esas dos comprobaciones, un "fix" que rompiera todos los depósitos también pasaría el test. Traza en <code>salidas/poc-fixed.txt</code>.</p>
+  </section>
+
+  <section>
+    <span class="q">¿Cómo se generan las salidas?</span>
+    <h2>Los comandos</h2>
+    <p>Todo corre dentro de la imagen del curso. <code>salidas/generar.sh</code> regenera cada archivo, y cada uno empieza con el comando exacto que lo produjo.</p>
+    <div class="code"><pre>podman run -it --rm -u root -v "$PWD":/curso:z curso-sc:amd64
+cd /curso/ethereum && bash salidas/generar.sh
+
+<span class="c"># lo que corre adentro:</span>
+forge test -vv                                                                <span class="c"># forge-test.txt</span>
+forge test --match-path test/LibertifyVault.t.sol --match-test test_Exploit -vvvv  <span class="c"># poc-vulnerable.txt</span>
+forge test --match-path test/LibertifyVaultFixed.t.sol -vvvv                   <span class="c"># poc-fixed.txt</span>
+slither src/LibertifyVault.sol                                                <span class="c"># slither-vulnerable.txt</span></pre></div>
   </section>
 
   <section>
@@ -309,12 +359,12 @@ sequenceDiagram
     <h2>Hoja de ruta de E6</h2>
     <ul class="road">
       <li><span class="chip hecho">hecho</span><span class="what">Fuentes de Libertify: fragmento del libro, código verificado y PoC de evm-hack-registry, en <code>../referencia/libertify/</code></span><span class="pt">fuente</span></li>
-      <li><span class="chip hecho">hecho</span><span class="what">Vault vulnerable mínimo, <code>src/LibertifyVault.sol</code></span><span class="pt">punto 3</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Vault vulnerable mínimo, <code>src/LibertifyVault.sol</code>, con las shares dependiendo del resultado del swap</span><span class="pt">punto 3</span></li>
       <li><span class="chip hecho">hecho</span><span class="what">Router mock, ejecutor honesto y tests del flujo normal (4/4)</span><span class="pt">punto 3</span></li>
       <li><span class="chip hecho">hecho</span><span class="what">Atacante en <code>test/attackers/</code> y el test que explota (5/5, traza en <code>salidas/poc-vulnerable.txt</code>)</span><span class="pt">punto 4</span></li>
-      <li><span class="chip hecho">hecho</span><span class="what">Slither sobre el vulnerable: <code>reentrancy-no-eth</code> (Medium) y <code>reentrancy-benign</code> (Low), en <code>salidas/slither-vulnerable.txt</code></span><span class="pt">punto 6</span></li>
-      <li><span class="chip ahora">sigue</span><span class="what">Dos fixes, <code>nonReentrant</code> y CEI, y el test dado vuelta</span><span class="pt">punto 5</span></li>
-      <li><span class="chip falta">falta</span><span class="what"><code>forge test --gas-report</code> antes y después, y qué uso legítimo prohíbe cada fix</span><span class="pt">punto 5</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Slither sobre el vulnerable: solo <code>reentrancy-benign</code> (Low) para el bug, en <code>salidas/slither-vulnerable.txt</code></span><span class="pt">punto 6</span></li>
+      <li><span class="chip hecho">hecho</span><span class="what">Fix con <code>nonReentrant</code> (<code>src/LibertifyVaultFixed.sol</code>) y el PoC dado vuelta (6/6 en total)</span><span class="pt">punto 5</span></li>
+      <li><span class="chip ahora">sigue</span><span class="what"><code>forge test --gas-report</code> antes y después, y qué uso legítimo prohíbe cada fix</span><span class="pt">punto 5</span></li>
       <li><span class="chip falta">falta</span><span class="what">Slither sobre los fixes y la lectura: ¿la ve, no la ve o ve otra cosa?</span><span class="pt">punto 6</span></li>
       <li><span class="chip falta">falta</span><span class="what">Puntos 1, 2 y 7 en el informe</span><span class="pt">informe</span></li>
     </ul>

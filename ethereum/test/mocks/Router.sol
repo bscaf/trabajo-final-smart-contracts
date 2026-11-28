@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.26;
+pragma solidity 0.8.26;
 
 import {IRouter} from "../../src/LibertifyVault.sol";
 
-/// Simplificación con el protocolo que el router espera un contrato ejecutor implemente
-/// En el contexto de la PoC solo nos importa la interacción externa, que es lo que dejamos
+/// Lo que el router le pide al ejecutor. Misma firma que `IAggregationExecutor.callBytes` de 1inch V4.
 interface IExecutor {
     function callBytes(address msgSender, bytes calldata data) external payable;
 }
 
 /// Imitación mínima del router de 1inch V4 (en el original, `AGGREGATION_ROUTER_V4`).
-/// Conserva lo único que importa para el bug: el router no mueve los fondos él mismo.
-/// Le pasa el control al ejecutor que eligió el que pidió el swap, sea quien sea.
+/// 1. Recibe los fondos a cambiar y se los entrega al ejecutor que eligió el usuario, junto con
+///    el control (en 1inch: `srcReceiver` y `caller`).
+/// 2. El ejecutor le devuelve el resultado del swap.
+/// 3. El router se lo manda al que pidió el swap (`dstReceiver`) y le informa cuánto fue.
 contract Router is IRouter {
-    function swap(address executor) external {
-        IExecutor(executor).callBytes(msg.sender, "");
+    error TransferFailed();
+
+    function swap(address executor) external payable returns (uint256 returnAmount) {
+        uint256 antes = address(this).balance - msg.value;
+        IExecutor(executor).callBytes{value: msg.value}(msg.sender, ""); // (1) fondos + control
+        returnAmount = address(this).balance - antes; // (2) lo que devolvió el ejecutor
+        (bool ok,) = msg.sender.call{value: returnAmount}(""); // (3) al vault
+        if (!ok) revert TransferFailed();
     }
+
+    /// Recibe el resultado del swap que le manda el ejecutor.
+    receive() external payable {}
 }
 
-/// El ejecutor de un usuario honesto: hace el "swap" (acá, nada) y devuelve el control.
+/// El ejecutor de un usuario honesto: un swap 1:1, devuelve lo mismo que recibió.
 contract EjecutorHonesto is IExecutor {
-    function callBytes(address, bytes calldata) external payable {}
+    function callBytes(address, bytes calldata) external payable {
+        (bool ok,) = msg.sender.call{value: msg.value}("");
+        require(ok);
+    }
 }

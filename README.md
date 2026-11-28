@@ -19,6 +19,9 @@ cd /curso/ethereum && forge test -vv
 cd /curso/cardano  && aiken check
 ```
 
+Las salidas de `ethereum/salidas/` se regeneran con `cd /curso/ethereum && bash salidas/generar.sh`.
+Cada archivo empieza con el comando exacto que lo produjo.
+
 ## Estructura
 
 | Carpeta | Qué hay |
