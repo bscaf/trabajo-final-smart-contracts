@@ -1,0 +1,4 @@
+1) 
+En cardano cualquiera puede mandar plata a una dirección de un smart contract y adjuntarle los datos (datum) que quiera. Si el contrato no verifica de dónde viene ese dato, un atacante puede dejar datos falsos para hacer que el contrato tome una decisión equivocada. 
+
+Para ponerlo en terminos bien sencillos, pensemos en un buzón de correo con la etiqueta de "Precio del kilo de oro". El contrato lee el dato de ese buzón para conocer el precio del oro, recibe plata y devuelve oro. Si el contrato lee el dato sin verificar de donde viene, un atacante puede dejar una mensaje en el buzón que diga "precio del kilo de oro: 1 peso argentino" (una ganga). Entregar también un "Manuel Belgrano" (billete de $10.000) y llevarse 10 toneladas de oro.
