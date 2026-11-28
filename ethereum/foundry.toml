@@ -1,0 +1,15 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.26"
+# Igual que en el repo del curso: con forge >= 1.8, sin esto --gas-report
+# muestra el costo de deploy en 0. La imagen trae la 1.7.1.
+dynamic_test_linking = false
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 256
+depth = 50

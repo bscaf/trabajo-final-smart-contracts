@@ -1,0 +1,17 @@
+# Foundry
+ethereum/out/
+ethereum/cache/
+ethereum/broadcast/
+
+# Aiken
+cardano/build/
+cardano/artifacts/
+
+# Varios
+.env
+.env.*
+*.tar
+*.tar.gz
+.DS_Store
+.vscode/
+.idea/
