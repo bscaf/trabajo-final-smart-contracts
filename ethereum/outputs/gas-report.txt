@@ -1,20 +1,20 @@
 $ forge test --gas-report
 
 Compiling 23 files with Solc 0.8.26
-Solc 0.8.26 finished in 802.33ms
+Solc 0.8.26 finished in 722.04ms
 Compiler run successful!
 
 Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] test_Exploit_FallaContraElFix() (gas: 1692432)
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 786.87µs (461.97µs CPU time)
+[PASS] test_Exploit_FailsAgainstFix() (gas: 1692511)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.12ms (655.89µs CPU time)
 
 Ran 5 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
-[PASS] test_ExitDevuelveLoDepositado() (gas: 276175)
-[PASS] test_Exploit_ReentradaAcunaSharesDeMas() (gas: 661461)
-[PASS] test_PrimerDepositoRecibeUnaSharePorWei() (gas: 130445)
-[PASS] test_RevierteSinValor() (gas: 35345)
-[PASS] test_SegundoDepositoRecibeSharesProporcionales() (gas: 218962)
-Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 1.51ms (1.86ms CPU time)
+[PASS] test_ExitReturnsDeposits() (gas: 276196)
+[PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 661462)
+[PASS] test_FirstDepositGetsOneSharePerWei() (gas: 130424)
+[PASS] test_RevertsWithoutValue() (gas: 35366)
+[PASS] test_SecondDepositGetsProportionalShares() (gas: 219028)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 2.09ms (2.36ms CPU time)
 
 ╭------------------------------------------------+-----------------+-------+--------+--------+---------╮
 | src/LibertifyVault.sol:LibertifyVault Contract |                 |       |        |        |         |
@@ -51,7 +51,7 @@ Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 1.51ms (1.86ms CPU 
 ╰----------------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭-----------------------------------------------------------------+-----------------+--------+--------+--------+---------╮
-| test/attackers/EjecutorMalicioso.sol:EjecutorMalicioso Contract |                 |        |        |        |         |
+| test/attackers/MaliciousExecutor.sol:MaliciousExecutor Contract |                 |        |        |        |         |
 +========================================================================================================================+
 | Deployment Cost                                                 | Deployment Size |        |        |        |         |
 |-----------------------------------------------------------------+-----------------+--------+--------+--------+---------|
@@ -61,8 +61,8 @@ Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 1.51ms (1.86ms CPU 
 |-----------------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                                   | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| atacar                                                          |          102596 | 133704 | 133704 | 164812 |       2 |
+| attack                                                          |          102596 | 133704 | 133704 | 164812 |       2 |
 ╰-----------------------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 
-Ran 2 test suites in 3.63ms (2.29ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)
+Ran 2 test suites in 5.23ms (3.21ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)

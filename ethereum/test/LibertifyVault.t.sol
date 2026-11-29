@@ -3,14 +3,14 @@ pragma solidity ^0.8.26;
 
 import {Test} from "forge-std/Test.sol";
 import {LibertifyVault} from "../src/LibertifyVault.sol";
-import {Router, EjecutorHonesto} from "./mocks/Router.sol";
-import {EjecutorMalicioso} from "./attackers/EjecutorMalicioso.sol";
+import {Router, HonestExecutor} from "./mocks/Router.sol";
+import {MaliciousExecutor} from "./attackers/MaliciousExecutor.sol";
 
 /// Tests minimalistas y pavos, sin atacante: depositar y salir.
 contract LibertifyVaultTest is Test {
     LibertifyVault vault;
     Router router;
-    EjecutorHonesto honesto;
+    HonestExecutor honest;
 
     address alice = makeAddr("alice");
     address bob = makeAddr("bob");
@@ -18,35 +18,35 @@ contract LibertifyVaultTest is Test {
     function setUp() public {
         router = new Router();
         vault = new LibertifyVault(router);
-        honesto = new EjecutorHonesto();
+        honest = new HonestExecutor();
         vm.deal(alice, 100 ether);
         vm.deal(bob, 100 ether);
     }
 
-    function test_PrimerDepositoRecibeUnaSharePorWei() public {
+    function test_FirstDepositGetsOneSharePerWei() public {
         vm.prank(alice);
-        uint256 shares = vault.deposit{value: 100 ether}(address(honesto));
+        uint256 shares = vault.deposit{value: 100 ether}(address(honest));
 
         assertEq(shares, 100 ether);
         assertEq(vault.totalSupply(), 100 ether);
         assertEq(address(vault).balance, 100 ether);
     }
 
-    function test_SegundoDepositoRecibeSharesProporcionales() public {
+    function test_SecondDepositGetsProportionalShares() public {
         vm.prank(alice);
-        vault.deposit{value: 100 ether}(address(honesto));
+        vault.deposit{value: 100 ether}(address(honest));
         vm.prank(bob);
-        uint256 shares = vault.deposit{value: 50 ether}(address(honesto));
+        uint256 shares = vault.deposit{value: 50 ether}(address(honest));
 
         // Bob agrega el 50 % de lo que había: recibe el 50 % de las shares que había.
         assertEq(shares, 50 ether);
     }
 
-    function test_ExitDevuelveLoDepositado() public {
+    function test_ExitReturnsDeposits() public {
         vm.prank(alice);
-        vault.deposit{value: 100 ether}(address(honesto));
+        vault.deposit{value: 100 ether}(address(honest));
         vm.prank(bob);
-        vault.deposit{value: 50 ether}(address(honesto));
+        vault.deposit{value: 50 ether}(address(honest));
 
         vm.prank(bob);
         assertEq(vault.exit(), 50 ether);
@@ -58,10 +58,10 @@ contract LibertifyVaultTest is Test {
         assertEq(address(vault).balance, 0);
     }
 
-    function test_RevierteSinValor() public {
+    function test_RevertsWithoutValue() public {
         vm.prank(alice);
         vm.expectRevert(LibertifyVault.ZeroDeposit.selector);
-        vault.deposit(address(honesto));
+        vault.deposit(address(honest));
     }
 
     // ---------------------------------------------------------------------------------------
@@ -71,20 +71,20 @@ contract LibertifyVaultTest is Test {
     /// Alice deposita 100. El atacante hace un depósito de 100 que, durante el swap y antes de
     /// devolver su resultado, dispara otro de 100. El de afuera divide la `totalSupply` nueva
     /// (200) por la foto vieja de `nav` (100) y recibe 200 shares en lugar de 100.
-    function test_Exploit_ReentradaAcunaSharesDeMas() public {
+    function test_Exploit_ReentrancyMintsExtraShares() public {
         vm.prank(alice);
-        vault.deposit{value: 100 ether}(address(honesto));
+        vault.deposit{value: 100 ether}(address(honest));
 
-        EjecutorMalicioso atacante = new EjecutorMalicioso{value: 200 ether}(vault);
-        atacante.atacar(100 ether, 100 ether);
+        MaliciousExecutor attacker = new MaliciousExecutor{value: 200 ether}(vault);
+        attacker.attack(100 ether, 100 ether);
 
         // El atacante puso 200 y se llevó 225: los 25 de más son de Alice.
-        assertEq(address(atacante).balance, 225 ether, "el atacante gana 25 ETH");
+        assertEq(address(attacker).balance, 225 ether, "el attacker gana 25 ETH");
 
         // A Alice le quedan 100 shares de las 100 que hay, pero el vault tiene solo 75 ETH.
         vm.prank(alice);
-        uint256 recupera = vault.exit();
-        assertEq(recupera, 75 ether, "Alice pierde 25 ETH");
+        uint256 recovered = vault.exit();
+        assertEq(recovered, 75 ether, "Alice pierde 25 ETH");
         assertEq(address(vault).balance, 0);
     }
 }

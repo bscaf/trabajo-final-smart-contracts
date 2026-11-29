@@ -3,8 +3,9 @@
 Intro a la Programación y Análisis de Smart Contracts, DC UBA, 2º cuatrimestre 2026.
 
 - **E6 · Reentrancy** (Ethereum): un vault simplificado a partir del caso real de Libertify (2023).
-- **C1 · Missing UTxO authentication** (Cardano): un validator que confía en un UTxO de oráculo
-  sin verificar su origen.
+- **C1 · Missing UTxO authentication** (Cardano): una venta de tokens a precio de oráculo que
+  acepta cualquier UTxO en la dirección del oráculo, sin verificar quién lo creó. El fix exige el
+  NFT del oráculo, acuñado por una one-shot policy.
 
 ## Correrlo
 
@@ -17,8 +18,9 @@ cd /curso/ethereum && forge test -vv
 cd /curso/cardano  && aiken check
 ```
 
-Las salidas de `ethereum/salidas/` se regeneran con `cd /curso/ethereum && bash salidas/generar.sh`.
-Cada archivo empieza con el comando exacto que lo produjo.
+Las salidas se regeneran con `cd /curso/ethereum && bash outputs/generate.sh` y
+`cd /curso/cardano && bash outputs/generate.sh`. Cada archivo empieza con el comando exacto que
+lo produjo.
 
 ## Estructura
 
@@ -26,7 +28,8 @@ Cada archivo empieza con el comando exacto que lo produjo.
 |---|---|
 | `ethereum/src/` | Los contratos: la versión vulnerable y la arreglada |
 | `ethereum/test/` | Los PoCs y los contratos atacantes |
-| `ethereum/salidas/` | Salidas reales de Slither y de `forge test --gas-report` |
-| `cardano/validators/` | Los validators y la minting policy, con sus tests |
-| `cardano/salidas/` | Salidas reales de `aiken check` (ExUnits, property tests) |
+| `ethereum/outputs/` | Salidas reales de Slither y de `forge test --gas-report` |
+| `cardano/validators/` | La venta vulnerable y la arreglada, y la minting policy del NFT, con sus tests |
+| `cardano/lib/` | Los tipos compartidos (datums) |
+| `cardano/outputs/` | Salidas reales de `aiken check` (ExUnits, property tests) |
 | `referencia/` | Código de terceros usado como fuente (no se compila) |

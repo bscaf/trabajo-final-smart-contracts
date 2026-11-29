@@ -1,0 +1,19 @@
+$ forge test -vv
+
+Compiling 2 files with Solc 0.8.26
+Solc 0.8.26 finished in 606.52ms
+Compiler run successful!
+
+Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
+[PASS] test_Exploit_FailsAgainstFix() (gas: 1311831)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 937.81µs (471.40µs CPU time)
+
+Ran 5 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
+[PASS] test_ExitReturnsDeposits() (gas: 165856)
+[PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 527542)
+[PASS] test_FirstDepositGetsOneSharePerWei() (gas: 102492)
+[PASS] test_RevertsWithoutValue() (gas: 13934)
+[PASS] test_SecondDepositGetsProportionalShares() (gas: 166364)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 1.69ms (894.45µs CPU time)
+
+Ran 2 test suites in 15.01ms (2.63ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)

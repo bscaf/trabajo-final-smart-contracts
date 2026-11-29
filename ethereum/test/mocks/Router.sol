@@ -17,9 +17,9 @@ contract Router is IRouter {
     error TransferFailed();
 
     function swap(address executor) external payable returns (uint256 returnAmount) {
-        uint256 antes = address(this).balance - msg.value;
+        uint256 balanceBefore = address(this).balance - msg.value;
         IExecutor(executor).callBytes{value: msg.value}(msg.sender, ""); // (1) fondos + control
-        returnAmount = address(this).balance - antes; // (2) lo que devolvió el ejecutor
+        returnAmount = address(this).balance - balanceBefore; // (2) lo que devolvió el ejecutor
         (bool ok,) = msg.sender.call{value: returnAmount}(""); // (3) al vault
         if (!ok) revert TransferFailed();
     }
@@ -29,7 +29,7 @@ contract Router is IRouter {
 }
 
 /// El ejecutor de un usuario honesto: un swap 1:1, devuelve lo mismo que recibió.
-contract EjecutorHonesto is IExecutor {
+contract HonestExecutor is IExecutor {
     function callBytes(address, bytes calldata) external payable {
         (bool ok,) = msg.sender.call{value: msg.value}("");
         require(ok);

@@ -3,14 +3,14 @@ $ forge test --match-path test/LibertifyVault.t.sol --match-test test_Exploit -v
 No files changed, compilation skipped
 
 Ran 1 test for test/LibertifyVault.t.sol:LibertifyVaultTest
-[PASS] test_Exploit_ReentradaAcunaSharesDeMas() (gas: 527541)
+[PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 527542)
 Traces:
-  [587241] LibertifyVaultTest::test_Exploit_ReentradaAcunaSharesDeMas()
+  [587242] LibertifyVaultTest::test_Exploit_ReentrancyMintsExtraShares()
     ├─ [0] VM::prank(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6])
     │   └─ ← [Return]
-    ├─ [81368] LibertifyVault::deposit{value: 100000000000000000000}(EjecutorHonesto: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
-    │   ├─ [25850] Router::swap{value: 100000000000000000000}(EjecutorHonesto: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
-    │   │   ├─ [7796] EjecutorHonesto::callBytes{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
+    ├─ [81368] LibertifyVault::deposit{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
+    │   ├─ [25850] Router::swap{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
+    │   │   ├─ [7796] HonestExecutor::callBytes{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
     │   │   │   ├─ [55] Router::receive{value: 100000000000000000000}()
     │   │   │   │   └─ ← [Stop]
     │   │   │   └─ ← [Stop]
@@ -18,15 +18,15 @@ Traces:
     │   │   │   └─ ← [Stop]
     │   │   └─ ← [Return] 100000000000000000000 [1e20]
     │   └─ ← [Return] 100000000000000000000 [1e20]
-    ├─ [260360] → new EjecutorMalicioso@0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9
+    ├─ [260360] → new MaliciousExecutor@0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9
     │   └─ ← [Return] 1298 bytes of code
-    ├─ [156224] EjecutorMalicioso::atacar(100000000000000000000 [1e20], 100000000000000000000 [1e20])
-    │   ├─ [116812] LibertifyVault::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   ├─ [107158] Router::swap{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   │   ├─ [91604] EjecutorMalicioso::fallback{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
-    │   │   │   │   ├─ [54521] LibertifyVault::deposit{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   │   │   │   ├─ [22967] Router::swap{value: 100000000000000000000}(EjecutorMalicioso: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
-    │   │   │   │   │   │   ├─ [7413] EjecutorMalicioso::fallback{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
+    ├─ [156224] MaliciousExecutor::attack(100000000000000000000 [1e20], 100000000000000000000 [1e20])
+    │   ├─ [116812] LibertifyVault::deposit{value: 100000000000000000000}(MaliciousExecutor: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   ├─ [107158] Router::swap{value: 100000000000000000000}(MaliciousExecutor: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   │   ├─ [91604] MaliciousExecutor::fallback{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
+    │   │   │   │   ├─ [54521] LibertifyVault::deposit{value: 100000000000000000000}(MaliciousExecutor: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   │   │   │   ├─ [22967] Router::swap{value: 100000000000000000000}(MaliciousExecutor: [0x5991A2dF15A8F6A256D3Ec51E99254Cd3fb576A9])
+    │   │   │   │   │   │   ├─ [7413] MaliciousExecutor::fallback{value: 100000000000000000000}(LibertifyVault: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
     │   │   │   │   │   │   │   ├─ [55] Router::receive{value: 100000000000000000000}()
     │   │   │   │   │   │   │   │   └─ ← [Stop]
     │   │   │   │   │   │   │   └─ ← [Stop]
@@ -42,7 +42,7 @@ Traces:
     │   │   │   └─ ← [Return] 100000000000000000000 [1e20]
     │   │   └─ ← [Return] 200000000000000000000 [2e20]
     │   ├─ [8850] LibertifyVault::exit()
-    │   │   ├─ [55] EjecutorMalicioso::receive{value: 225000000000000000000}()
+    │   │   ├─ [55] MaliciousExecutor::receive{value: 225000000000000000000}()
     │   │   │   └─ ← [Stop]
     │   │   └─ ← [Return] 225000000000000000000 [2.25e20]
     │   └─ ← [Stop]
@@ -54,6 +54,6 @@ Traces:
     │   └─ ← [Return] 75000000000000000000 [7.5e19]
     └─ ← [Stop]
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.16ms (266.85µs CPU time)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 982.18µs (261.75µs CPU time)
 
-Ran 1 test suite in 13.56ms (1.16ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+Ran 1 test suite in 14.04ms (982.18µs CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)

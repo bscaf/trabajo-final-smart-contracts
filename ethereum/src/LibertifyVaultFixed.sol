@@ -5,7 +5,7 @@ pragma solidity ^0.8.26;
 // LibertifyVaultFixed: LibertifyVault con un lock de reentrancy en `deposit` y en `exit`.
 // El lock vive en transient storage (EIP-1153): se borra solo al terminar la transacción y
 // cada acceso cuesta 100 de gas. Con un `bool` en storage común, el lock costaba +2.685 de gas
-// en `deposit` y +18.068 en `exit`; en transient cuesta +345 y +276 (salidas/gas-report.txt).
+// en `deposit` y +18.068 en `exit`; en transient cuesta +345 y +276 (outputs/gas-report.txt).
 //
 // Implementación base: `ReentrancyGuardTransient` de OpenZeppelin Contracts v5.4.0
 //   https://github.com/OpenZeppelin/openzeppelin-contracts/blob/v5.4.0/contracts/utils/ReentrancyGuardTransient.sol

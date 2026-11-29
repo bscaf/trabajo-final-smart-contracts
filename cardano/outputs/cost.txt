@@ -1,0 +1,19 @@
+$ aiken check -m cost_ --trace-level silent
+
+    Compiling trabajo-final/cardano 0.0.0 (.)
+    Compiling aiken-lang/stdlib v3.1.0 (./build/packages/aiken-lang-stdlib)
+    Compiling aiken-lang/fuzz v2.2.0 (./build/packages/aiken-lang-fuzz)
+   Collecting test *cost_* across all modules
+      Testing ...
+
+    ┍━ sale_fixed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │ PASS [mem: 108.15 K, cpu:  37.74 M] cost_legit_buy
+    ┕━━━━━━━━━━━━━━━━━━━━━ 1 tests | 1 passed | 0 failed
+
+
+    ┍━ sale_vulnerable ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │ PASS [mem:  87.51 K, cpu:  31.69 M] cost_legit_buy
+    ┕━━━━━━━━━━━━━━━━━━━━━ 1 tests | 1 passed | 0 failed
+
+
+      Summary 2 checks, 0 errors, 0 warnings

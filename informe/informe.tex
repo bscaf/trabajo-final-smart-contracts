@@ -1,0 +1,132 @@
+% Trabajo final: "Explicá una vulnerabilidad" (E6 Reentrancy + C1 Missing UTxO authentication)
+% Esqueleto: solo la estructura. Extensión total: 2 a 3 páginas.
+% Regla del enunciado: toda salida de herramienta que aparezca acá tiene que estar corrida por
+% nosotros, sobre nuestro código (ethereum/outputs/ y cardano/outputs/ del repo).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+% babel en español no está instalado en este sistema (paquete texlive-babel-spanish).
+% Con él instalado, reemplazar la línea de \refname por: \usepackage[spanish,es-noshorthands]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand{\refname}{Referencias}
+
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, columns=fullflexible}
+
+\title{Explicá una vulnerabilidad: E6 Reentrancy y C1 Missing UTxO authentication}
+\author{% TODO: integrantes
+}
+\date{Intro a la Programación y Análisis de Smart Contracts, DC UBA, 2\textsuperscript{o} cuatrimestre 2026}
+
+\begin{document}
+\maketitle
+
+% =============================================================================================
+\section{E6 · Reentrancy (Ethereum), a partir del caso Libertify}
+% =============================================================================================
+
+\subsection{Qué es}
+% Para alguien que no es especialista.
+
+\subsection{Por qué existe en el modelo de cuentas}
+% Qué característica del modelo de ejecución la hace posible. Acá se puede ser más técnico.
+
+\subsection{Ejemplo mínimo}
+% El caso real (con fuentes) y la simplificación: qué se conservó y qué se sacó.
+% Código: ethereum/src/LibertifyVault.sol
+
+\subsection{Test que la demuestra}
+% Forma de la Clase 7 (un test que explota).
+% ethereum/test/LibertifyVault.t.sol; salida: ethereum/outputs/poc-vulnerable.txt
+
+\subsection{Fix y su costo}
+% El fix, el mismo test dado vuelta, el gas medido y los usos legítimos que prohíbe.
+% Alternativas consideradas.
+% ethereum/src/LibertifyVaultFixed.sol; salidas: poc-fixed.txt, gas-report.txt
+
+\subsection{¿Alguna herramienta la detecta?}
+% Slither antes y después del fix, con la salida real y su lectura
+% (la detecta / no la detecta / detecta otra cosa).
+% salidas: slither-vulnerable.txt, slither-fixed.txt
+
+\subsection{Análogo en Cardano}
+% Argumentado, sin código.
+
+\subsection*{Hallazgo (formato de la Clase 7)}
+% [SEVERIDAD] Título corto
+% Ubicación / Descripción / Impacto (cuantificado) / Prueba de concepto / Recomendación / Estado
+
+% =============================================================================================
+\section{C1 · Missing UTxO authentication (Cardano), con un oráculo de precio}
+% =============================================================================================
+
+\subsection{Qué es}
+% Para alguien que no es especialista.
+
+\subsection{Por qué existe en EUTXO}
+% Qué característica del modelo de ejecución la hace posible.
+
+\subsection{Ejemplo mínimo}
+% El validator que lee el precio de un reference input.
+% Código: cardano/validators/
+
+\subsection{Test que la demuestra}
+% Forma de la Clase 9 (un test que pasa mostrando una aprobación indebida).
+% Salidas: cardano/outputs/ (aiken-check.txt)
+
+\subsection{Fix y su costo}
+% El fix, el mismo test dado vuelta, las ExUnits medidas y lo que complica
+% (casos de uso prohibidos, operación del oráculo).
+% Código: sale_fixed.ak, oracle_nft.ak; salidas: cardano/outputs/aiken-check.txt, cost.txt
+% A INCLUIR (decidido el 29/11, fichas #35, #49, #50 y #52):
+%  - Suposición del fix: cada actualización del precio deja el NFT en la dirección del
+%    oráculo. No se implementó el validator del oráculo: el ataque nunca lo ejecuta.
+%  - Suposición del fix al acuñar (ficha #57): la policy no mira a dónde va el NFT; lo
+%    decide la tx del operador (el único que puede gastar utxo_ref). Endurecimiento posible:
+%    exigir en la policy que el NFT salga a la dirección del oráculo con un Price válido.
+%  - Alternativa: NFT con native script (sig del operador + before slot X). Alcanza contra
+%    un atacante sin la clave, pero el operador (o quien le robe la clave) puede acuñar
+%    copias antes del slot, y no se puede testear con aiken check. Elegimos la one-shot.
+%  - Por qué la one-shot chequea cantidad == 1 y el nombre: la semilla limita a UNA tx,
+%    no a UNA unidad. El ejemplo de developers.cardano.org (One-shot policies) solo chequea
+%    que se gaste la semilla. El de la documentación de Aiken ("One-Shot" Minting Policies)
+%    sí exige un solo activo y quantity == 1, como el nuestro: https://aiken-lang.org/fundamentals/common-design-patterns
+%    Diferencias con el de Aiken: ellos permiten quemar (redeemer Burning, quantity == -1,
+%    sin semilla) y no chequean el nombre; nosotros chequeamos el nombre y no permitimos
+%    quemar (el NFT no se puede dar de baja).
+
+\subsection{¿Alguna herramienta la detecta?}
+% Property tests y el checklist de la Clase 8, antes y después del fix, con la salida real.
+
+\subsection{Análogo en Ethereum}
+% Argumentado, sin código.
+
+\subsection*{Hallazgo (formato de la Clase 9)}
+% [SEVERIDAD] Título corto
+% Ubicación / Descripción / Impacto (cuantificado) / Prueba de concepto / Recomendación / Estado
+
+% =============================================================================================
+\section{Comparación entre los dos modelos}
+% =============================================================================================
+% Opcional: el enunciado no la pide como sección aparte (el punto 7 de cada una ya compara).
+% Si el espacio no alcanza, se saca.
+
+% =============================================================================================
+\section*{Reproducción}
+% =============================================================================================
+% Repo y comandos para correr todo con la imagen del curso.
+
+% =============================================================================================
+\begin{thebibliography}{9}
+% =============================================================================================
+% TODO: fuentes de E6 (Mastering Ethereum cap. 9, código verificado, PoC, OpenZeppelin)
+% TODO: fuentes de C1 (Mastering Cardano cap. 8, MLabs, Vacuumlabs, CIP-31)
+\bibitem{placeholder} \textit{(completar)}
+\end{thebibliography}
+
+\end{document}
