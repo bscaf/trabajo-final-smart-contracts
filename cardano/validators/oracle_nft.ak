@@ -72,14 +72,13 @@ const other_utxo: OutputReference =
     output_index: 0,
   }
 
+// Por qué hace falta q haya un spend? De donde sale el adress?
+// La idea es que estamos arman
 /// La tx de minting, con solo lo que mira la policy:
 ///   inputs: un único UTxO, el de referencia `spends` (5 ADA de una wallet cualquiera).
 ///   mint:   `quantity` unidades del token (nft_policy, `name`).
 /// El resto sale de `placeholder` (sin outputs, fee 0, etc.): una tx real tendría además
 /// un output que recibe el NFT, pero la policy no lo mira.
-
-// Por qué hace falta q haya un spend? De donde sale el adress?
-// La idea es que estamos arman
 fn mint_tx(
   spends: OutputReference,
   name: ByteArray,
@@ -89,7 +88,8 @@ fn mint_tx(
     ..transaction.placeholder,
     inputs: [
       transaction.Input {
-        output_reference: spends, //De dónde sale esto?
+        output_reference: spends,
+        //De dónde sale esto?
         output: transaction.Output {
           address: address.from_verification_key(#"0e0e"),
           value: assets.from_lovelace(5_000_000),
@@ -130,13 +130,14 @@ test burn_is_rejected() {
   !can_mint(utxo_ref, nft_policy, mint_tx(other_utxo, oracle_nft_name, -1))
 }
 
-/// Dos activos distintos bajo el mismo policy id en la misma tx. Tenemos que usar
 // fail pq el expect Pair de la función va a fallar 
+/// Dos activos distintos bajo el mismo policy id en la misma tx. Tenemos que usar
 test mint_two_names_is_rejected() fail {
   let tx =
     Transaction {
       ..mint_tx(utxo_ref, oracle_nft_name, 1),
-      mint: assets.from_asset(nft_policy, oracle_nft_name, 1) //No me queda claro esta linea
+      mint: assets.from_asset(nft_policy, oracle_nft_name, 1)
+        //No me queda claro esta linea
         |> assets.add(nft_policy, "OTHER", 1),
     }
   can_mint(utxo_ref, nft_policy, tx)

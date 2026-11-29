@@ -27,7 +27,7 @@ contract LibertifyVaultFixedTest is Test {
         attacker.attack(100 ether, 100 ether);
 
         // El ataque no le dejó nada al atacante...
-        assertEq(address(attacker).balance, 200 ether, "el attacker no gana nada");
+        assertEq(address(attacker).balance, 200 ether, "el atacante no gana nada");
         // ...y el vault sigue funcionando: Alice recupera todo lo que puso.
         vm.prank(alice);
         assertEq(vault.exit(), 100 ether, "Alice recovered sus 100 ETH");

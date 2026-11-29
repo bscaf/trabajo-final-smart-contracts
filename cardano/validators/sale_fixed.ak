@@ -201,14 +201,16 @@ fn buy(tx: Transaction) -> Bool {
 // ---------------------------------------------------------------------------
 // Tests: comportamiento legítimo (los mismos que en el vulnerable)
 // ---------------------------------------------------------------------------
+// Comentados para que las salidas de aiken check no tengan ruido: sirvieron para
+// verificar el modelo. La compra legítima la sigue cubriendo cost_legit_buy.
 
-test buy_at_real_price_is_approved() {
-  buy(buy_tx([real_oracle()], quantity * real_price))
-}
+// test buy_at_real_price_is_approved() {
+//   buy(buy_tx([real_oracle()], quantity * real_price))
+// }
 
-test underpaying_is_rejected() {
-  !buy(buy_tx([real_oracle()], quantity * real_price - 1))
-}
+// test underpaying_is_rejected() {
+//   !buy(buy_tx([real_oracle()], quantity * real_price - 1))
+// }
 
 // ---------------------------------------------------------------------------
 // PoC dado vuelta

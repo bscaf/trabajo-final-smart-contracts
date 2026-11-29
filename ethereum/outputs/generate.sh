@@ -19,3 +19,7 @@ run poc-fixed.txt          forge test --match-path test/LibertifyVaultFixed.t.so
 run slither-vulnerable.txt slither src/LibertifyVault.sol
 run slither-fixed.txt      slither src/LibertifyVaultFixed.sol
 run gas-report.txt         forge test --gas-report
+# Warnings del compilador sobre transient storage (código 2394). Foundry lo ignora por
+# defecto; --ignored-error-codes reemplaza esa lista (dejamos solo 1878, licencia) para
+# que se vea. --force recompila todo.
+run build-warnings.txt     forge build --force --ignored-error-codes 1878

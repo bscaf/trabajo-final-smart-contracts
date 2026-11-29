@@ -15,3 +15,7 @@ cardano/artifacts/
 .DS_Store
 .vscode/
 .idea/
+
+# Informe (LaTeX)
+informe/build/
+informe/build.log

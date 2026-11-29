@@ -9,7 +9,7 @@ $ aiken check -m sale_vulnerable.{prop_} --seed=42
    Collecting test *prop_* within module(s): *sale_vulnerable*
       Testing ...
   Simplifying counterexample from 6 choices
-   Simplified counterexample in 31ms after 68 steps
+   Simplified counterexample in 32ms after 68 steps
 
     ┍━ sale_vulnerable ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     │ FAIL [after 1 test] prop_planted_oracle_does_not_set_price

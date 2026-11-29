@@ -54,6 +54,6 @@ Traces:
     │   └─ ← [Return] 75000000000000000000 [7.5e19]
     └─ ← [Stop]
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 982.18µs (261.75µs CPU time)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.00ms (260.77µs CPU time)
 
-Ran 1 test suite in 14.04ms (982.18µs CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+Ran 1 test suite in 12.30ms (1.00ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)

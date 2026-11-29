@@ -10,13 +10,41 @@
 % Con él instalado, reemplazar la línea de \refname por: \usepackage[spanish,es-noshorthands]{babel}
 \usepackage[margin=2cm]{geometry}
 \usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[compact,small]{titlesec}
+\titlespacing*{\subsection}{0pt}{1.2ex}{0.6ex}
+\setlength{\parskip}{0.3ex}
 
 \renewcommand{\refname}{Referencias}
+\renewcommand{\figurename}{Figura}
 
-\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, columns=fullflexible}
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, columns=fullflexible, aboveskip=0.6ex, belowskip=0.6ex,
+  keywordstyle=\bfseries\color{blue!60!black}, commentstyle=\itshape\color{black!55},
+  stringstyle=\color{green!40!black}, showstringspaces=false,
+  % listings no maneja UTF-8: los caracteres acentuados se traducen a mano.
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1 {×}{{$\times$}}1}
+
+% listings no trae Solidity ni Aiken: definiciones mínimas (palabras clave y comentarios).
+\lstdefinelanguage{Solidity}{
+  morekeywords={pragma,solidity,contract,interface,function,modifier,returns,return,external,
+    public,private,internal,payable,view,immutable,constant,mapping,address,uint256,bytes32,bool,
+    if,else,revert,error,assembly,memory,calldata,emit,event,receive,fallback,new,import,is},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/}, morestring=[b]"}
+\lstdefinelanguage{Aiken}{
+  morekeywords={use,pub,fn,const,type,validator,spend,mint,else,expect,let,when,is,if,test,
+    fail,via,trace,True,False,Some,None},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"}
+
+% Para citar código del repo sin copiarlo a mano:
+%   \lstinputlisting[language=Aiken, firstline=20, lastline=35]{../cardano/validators/sale_fixed.ak}
+% (ojo: si el archivo cambia, revisar las líneas).
 
 \title{Explicá una vulnerabilidad: E6 Reentrancy y C1 Missing UTxO authentication}
 \author{% TODO: integrantes
@@ -31,84 +59,446 @@
 % =============================================================================================
 
 \subsection{Qué es}
-% Para alguien que no es especialista.
+Cuando un contrato llama a otro, le cede el control: su propia ejecución queda en pausa en ese
+punto y no sigue hasta que el otro termine. Si el código llamado no es de confianza, puede
+aprovechar la pausa para volver a llamar al primer contrato (\emph{re-entrar}) mientras este
+todavía está a mitad de una operación, con su estado a medio actualizar. El caso clásico es un
+\texttt{withdraw} que manda el dinero antes de descontar el saldo, y el que recibe vuelve a
+retirar~\cite{owasp-reentrancy}. Hay una variante un poco diferente en este trabajo: la
+reentrada no repite una operación, sino que hace que el contrato combine datos leídos antes y
+después de la llamada, que ya no son consistentes entre sí, causando que el efecto no sea el esperado.
 
 \subsection{Por qué existe en el modelo de cuentas}
-% Qué característica del modelo de ejecución la hace posible. Acá se puede ser más técnico.
+En Ethereum, una llamada a otro contrato es sincrónica y ocurre en medio de la ejecución: el
+llamado puede ejecutar cualquier código, incluido volver a llamar a cualquier función pública del
+que llamó, y por defecto no hay nada que lo impida. Al llamar a un contrato, el mismo va a ir realizando modificaciones
+al estado. Si se llama a otro contrato del cual no se tiene control sin tener en cuenta ciertas medidas (como o ueden ser CEI o Reentrancy guards),
+es posible que surjan vulnerabilidades.
+
 
 \subsection{Ejemplo mínimo}
-% El caso real (con fuentes) y la simplificación: qué se conservó y qué se sacó.
-% Código: ethereum/src/LibertifyVault.sol
+\paragraph{El caso real.} Nos basamos en la explicación de \emph{Mastering
+Ethereum}~\cite{mastering-eth} y, sobre todo, en el análisis y el PoC de
+evm-hack-registry~\cite{libertify-poc}, que incluyen el código verificado del contrato.
+\texttt{LibertiVault} era un vault de Libertify en Polygon: algo parecido a un fondo común de
+inversión. Los usuarios depositaban WETH y recibían \emph{shares}, un token del propio vault que
+representa su parte del fondo. Con \texttt{exit()} quemaban sus shares y cobraban su proporción de
+lo que había en el vault. El vault mantenía una proporción fija entre dos activos (WETH y USDT),
+así que al recibir un depósito cambiaba una parte del WETH por USDT. Para ese cambio usaba el
+router de 1inch V4. Un \emph{router} de un agregador como 1inch es un contrato al que se le pide
+un swap (``cambiá tanto del token A por el token B'') y que se encarga de ejecutarlo, en general
+repartiéndolo entre varios exchanges para conseguir el mejor precio. Así, quien lo usa no tiene que
+hablar con cada exchange por separado. El vault lo llamaba en una dirección fija.
+
+Un depósito seguía estos pasos:
+\begin{enumerate}
+  \item \texttt{deposit} calculaba el valor total del vault en dólares (\texttt{nav}) y recibía los
+  WETH del usuario.
+  \item \texttt{\_deposit} le pedía el swap al router (vía \texttt{userSwap}), con un
+  \emph{calldata} que armaba el propio usuario.
+  \item Después leía \texttt{totalSupply()} y calculaba las shares como
+  \texttt{supply * valor depositado / nav}.
+  \item Acuñaba esas shares.
+\end{enumerate}
+La pieza clave es cómo hace 1inch un swap: el router no mueve los tokens él mismo, sino que llama
+a un contrato \emph{executor} (\texttt{caller.callBytes(...)}), cuya dirección viene en el
+calldata. \texttt{userSwap} verificaba el receptor, el monto y los tokens del swap, pero el
+executor lo descartaba sin mirarlo:
+\begin{lstlisting}[language=Solidity]
+(, SwapDescription memory desc, ) = abi.decode(data[4:], (address, SwapDescription, bytes));
+\end{lstlisting}
+Que el router tuviera una dirección fija no alcanzaba: el router era confiable, pero el código al
+que llamaba lo elegía el usuario.
+
+El 11 de julio de 2023, el atacante desplegó un contrato y lo puso como executor de su propio
+depósito. Cuando el router lo llamó para hacer el swap, ese contrato volvió a llamar a
+\texttt{deposit} (en el PoC, desde su \texttt{fallback}). El depósito de adentro corrió completo y
+acuñó sus shares, así que \texttt{totalSupply} creció. Cuando el depósito de afuera retomó en el
+paso~3, leyó esa supply ya inflada, pero la dividió por la \texttt{nav} que había calculado en el
+paso~1, antes de que entrara el segundo depósito. Usó dos datos del estado tomados en momentos
+distintos. Según la traza del PoC, un depósito de 0,001~WETH acuñó así unas $1{,}4 \times 10^{24}$
+shares, y el \texttt{exit()} siguiente pagó 127 de los 129 WETH del vault. Una segunda ronda se
+llevó el resto. El vault no tenía ningún \texttt{nonReentrant}. Las fuentes no coinciden en el monto perdido: USD~400.000 según el
+libro y unos USD~452.000 según el análisis del PoC.
+
+\paragraph{Nuestro modelo.} Para reproducir el bug alcanza con dos cosas del original: una
+llamada externa entre la lectura de \texttt{nav} y la de \texttt{totalSupply}, y que esa llamada
+termine en código que elige el usuario. Conservamos eso y sacamos todo lo demás
+(Figura~\ref{fig:e6-flujo}). \path{ethereum/src/LibertifyVault.sol} recibe ETH, toma
+\texttt{nav} como su saldo antes del depósito, pasa todo el depósito por el swap y calcula las
+shares con la misma fórmula. El router (\path{test/mocks/Router.sol}) imita al de 1inch V4:
+recibe el ETH, se lo da al executor que eligió el usuario llamando a \texttt{callBytes}, mide
+cuánto le devolvió y se lo manda al vault como resultado del swap. Para los usuarios normales hay un
+executor honesto que hace un swap 1:1, es decir, devuelve lo mismo que recibe. El atacante
+(\path{test/attackers/MaliciousExecutor.sol}) es un executor que, como en el PoC, no define
+\texttt{callBytes}: la llamada cae en su \texttt{fallback}, que vuelve a entrar a
+\texttt{deposit}. El vault llama al router directamente, sin el wrapper \texttt{userSwap},
+porque sus validaciones no restringían al executor y no cambian nada del bug. En resumen:
+
+\begin{center}
+\small
+\begin{tabular}{L{2.9cm}L{6.4cm}L{5.8cm}}
+\toprule
+& Libertify & Nuestro modelo \\
+\midrule
+Activos & WETH y USDT, con una proporción fija & ETH; todo el depósito pasa por el swap \\
+\texttt{nav} & valor en dólares (price feed), antes del depósito & saldo del vault antes del depósito \\
+Swap & \texttt{userSwap} $\to$ router de 1inch $\to$ \texttt{callBytes} del executor & router propio (\path{test/mocks/Router.sol}) $\to$ \texttt{callBytes} del executor \\
+Validación del swap & receptor, monto y tokens; no el executor & ninguna: no cambia nada del bug \\
+Reentrada & \texttt{fallback} del atacante (en el PoC, una vez por ronda) & \texttt{fallback}, una sola vez \\
+Fees & de entrada y de salida & no hay \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Las tres líneas que importan de \texttt{deposit} son:
+\begin{lstlisting}[language=Solidity]
+uint256 nav = address(this).balance - msg.value;                 // (1) foto ANTES
+uint256 returnAmount = router.swap{value: msg.value}(executor);  // (2) llamada externa
+uint256 supply = totalSupply;                                    // (3) se lee DESPUÉS
+\end{lstlisting}
+Las shares dependen de \texttt{returnAmount}, que solo existe después de la llamada. Por eso el
+cálculo no puede hacerse antes del swap, y eso lo retomamos en el fix.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  life/.style={draw=black!40, dashed},
+  hd/.style={draw, rounded corners, fill=blue!7, minimum width=2.6cm, align=center},
+  msg/.style={->},
+  lbl/.style={font=\scriptsize, above, align=center},
+  note/.style={font=\scriptsize, align=left, fill=yellow!12, draw=black!30, inner sep=2pt}]
+  \node[hd] (A) at (0,0) {Atacante\\(\texttt{MaliciousExecutor})};
+  \node[hd] (V) at (6.2,0) {\texttt{LibertifyVault}};
+  \node[hd] (R) at (11.6,0) {\texttt{Router}};
+  \fill[red!8] (5.95,-1.05) rectangle (6.45,-5.45);
+  \foreach \n in {A,V,R} \draw[life] (\n.south) -- ++(0,-7.3);
+  \draw[msg] (0,-0.9) -- node[lbl]{\texttt{deposit\{100\}} (afuera)} (6.2,-0.9);
+  \node[note, anchor=west] at (6.55,-1.15) {(1) \texttt{nav} = 100 (foto)};
+  \draw[msg] (6.2,-2.05) -- node[lbl]{\texttt{swap(executor = atacante)}} (11.6,-2.05);
+  \draw[msg] (11.6,-2.75) -- node[lbl]{\texttt{callBytes} $\to$ \texttt{fallback}} (0,-2.75);
+  \draw[msg, red!70!black] (0,-3.45) -- node[lbl]{\texttt{deposit\{100\}} (adentro, re-entra)} (6.2,-3.45);
+  \node[note, anchor=west] at (6.55,-3.75) {corre completo: +100 shares,\\\texttt{totalSupply} 100 $\to$ 200};
+  \draw[msg] (0,-4.55) -- node[lbl]{devuelve el ETH del swap de afuera (recién ahora)} (11.6,-4.55);
+  \draw[msg] (11.6,-5.25) -- node[lbl]{\texttt{returnAmount} = 100} (6.2,-5.25);
+  \node[note, anchor=west] at (6.55,-5.95) {(3) \texttt{supply} = 200 (lee después)\\shares = 200 $\times$ 100 / 100 = \textbf{200}};
+  \draw[msg] (0,-6.9) -- node[lbl]{\texttt{exit()}: 300 de 400 shares $\to$ 225 ETH} (6.2,-6.9);
+\end{tikzpicture}
+\caption{El ataque en nuestro modelo. Alice depositó 100 ETH antes. En rojo, la ventana de
+reentrada: el depósito de afuera está en pausa entre (1) y (3), y el de adentro corre completo
+en el medio. El de afuera combina una \texttt{nav} de antes con una \texttt{supply} de después.}
+\label{fig:e6-flujo}
+\end{figure}
 
 \subsection{Test que la demuestra}
-% Forma de la Clase 7 (un test que explota).
-% ethereum/test/LibertifyVault.t.sol; salida: ethereum/outputs/poc-vulnerable.txt
+Con la forma de la Clase 7, el test ejecuta el ataque y afirma el robo
+(\path{ethereum/test/LibertifyVault.t.sol}; salida con la traza en
+\path{outputs/poc-vulnerable.txt}):
+\begin{lstlisting}[language=Solidity]
+function test_Exploit_ReentrancyMintsExtraShares() public {
+    vm.prank(alice);
+    vault.deposit{value: 100 ether}(address(honest));
+    MaliciousExecutor attacker = new MaliciousExecutor{value: 200 ether}(vault);
+    attacker.attack(100 ether, 100 ether);
+    assertEq(address(attacker).balance, 225 ether, "el atacante gana 25 ETH");
+    vm.prank(alice);
+    assertEq(vault.exit(), 75 ether, "Alice pierde 25 ETH");
+}
+\end{lstlisting}
+Alice deposita 100 con un executor honesto, que devuelve lo mismo que recibe. El atacante
+(\path{test/attackers/MaliciousExecutor.sol}) deposita 100 poniéndose a sí mismo como executor.
+Como en el PoC real, no define \texttt{callBytes}, así que la llamada del router cae en su
+\texttt{fallback}, que hace el depósito de adentro y \emph{después} devuelve el ETH del swap de
+afuera. Al terminar, \texttt{attack} llama a \texttt{exit}. El test afirma que el atacante, que
+puso 200, termina con 225, y que Alice recupera 75 de sus 100: los 25 que faltan los ganó el
+atacante.
 
 \subsection{Fix y su costo}
-% El fix, el mismo test dado vuelta, el gas medido y los usos legítimos que prohíbe.
-% Alternativas consideradas.
-% ethereum/src/LibertifyVaultFixed.sol; salidas: poc-fixed.txt, gas-report.txt
+\texttt{LibertifyVaultFixed.sol} agrega un lock: el modificador \texttt{nonReentrant} en
+\texttt{deposit} y \texttt{exit}. Al entrar marca ``hay una llamada en curso'', y si ya estaba
+marcado revierte con \texttt{ReentrantCall}; al salir lo libera. El depósito de adentro revierte,
+y como el revert sube por toda la cadena de llamadas, el ataque entero se deshace. El test dado
+vuelta (\texttt{test\_Exploit\_FailsAgainstFix}, \texttt{poc-fixed.txt}) espera ese revert y
+verifica que el atacante sigue con sus 200 y que Alice recupera sus 100.
+
+No aplicamos \emph{checks-effects-interactions}, porque  por lo que tenemos entendido el código original las
+shares dependen de \texttt{returnAmount}, que solo se conoce después de la llamada externa al router. Probamos
+además, fuera del repo, una alternativa sin lock: leer \texttt{nav} y \texttt{supply} juntas antes
+del swap. Funciona si la escritura es \texttt{totalSupply += shares}. Con
+\texttt{totalSupply = supply + shares} es peor, porque el depósito de afuera pisa la supply que
+escribió el de adentro (una actualización perdida) y el atacante se lleva todo el vault.
+
+Para implementar el reentrancy guard, decidimos hacer uso de \emph{transient storage}. Como Solidity 0.8.26 (el de la imágen) todavía no tiene
+variables \texttt{transient}, lo usamos con \texttt{tload}/\texttt{tstore} en assembly, basándonos
+\texttt{ReentrancyGuardTransient} de OpenZeppelin v5.4.0~\cite{oz-guard}, incluso usando el mismo slot. 
+
+Algo a considerar es que el uso de assembly puede llevar a nuevas vulnerabilidades: el compilador no chequea el slot ni los tipos, y un error ahí (un slot repetido, un lock
+que no se libera) no se detecta. El compilador lo advierte (warning 2394, que Foundry oculta
+por defecto; \texttt{build-warnings.txt}) y aclara que un guard que se libera al final de la
+llamada, como el nuestro, es seguro.
+
+El costo, medido con \texttt{forge test -{}-gas-report} (\texttt{gas-report.txt}):
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Gas & \texttt{deposit} & \texttt{exit} & deploy \\
+\midrule
+Vulnerable & 102.800 & 31.568 & 480.496 \\
+Fixed & 103.145 & 31.844 & 551.487 \\
+Diferencia & +345 & +276 & +70.991 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Con un lock en storage común, la primera escritura de cada llamada costaría del orden de 20.000
+de gas (el refund al liberarlo devuelve una parte, con tope). El fix también prohíbe usos: un
+executor no puede depositar ni retirar del vault durante el swap, aunque lo haga de buena fe.
 
 \subsection{¿Alguna herramienta la detecta?}
-% Slither antes y después del fix, con la salida real y su lectura
-% (la detecta / no la detecta / detecta otra cosa).
-% salidas: slither-vulnerable.txt, slither-fixed.txt
+Corrimos Slither~\cite{slither} sobre los dos contratos (\texttt{slither-vulnerable.txt},
+\texttt{slither-fixed.txt}):
 
+\begin{center}
+\begin{tabular}{llcc}
+\toprule
+Detector & Qué señala & Vulnerable & Fixed \\
+\midrule
+\texttt{reentrancy-benign} & estado escrito después del swap & sí & sí \\
+\texttt{incorrect-equality} & \texttt{supply == 0} & sí & sí \\
+\texttt{low-level-calls} & el \texttt{call} que paga en \texttt{exit} & sí & sí \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent \textbf{Detecta otra cosa.} El único hallazgo relacionado es \texttt{reentrancy-benign},
+de severidad baja: marca el lugar correcto (el estado se escribe después de la llamada), pero lo
+clasifica como benigno. El detector que lo trataría como un problema real,
+\texttt{reentrancy-no-eth}, busca una variable de estado que se lea \emph{antes} de la llamada y
+se escriba \emph{después}. En nuestro caso, \texttt{nav} es calculado en base al balance del contrato (que para
+Slither parece no es una variable de estado) y \texttt{totalSupply} se lee después. Después del fix, el mismo \texttt{reentrancy-benign}
+sigue ahí: ese detector no reconoce el lock. \texttt{incorrect-equality} y
+\texttt{low-level-calls} no tienen relación con el bug. Tenemos entonces que Slither muestra
+cierta información, pero o no demuestra la severidad que realmente representa, o es ruido que no aporta mucho.
 \subsection{Análogo en Cardano}
-% Argumentado, sin código.
+No existe, y el motivo no es que falte estado (en Cardano vive en los UTxOs), sino que no hay
+ejecución intercalada. Un validator es una función pura que recibe la transacción ya armada y
+completa: no llama a otros scripts, ningún script puede interrumpirlo a mitad de camino, y todos
+los efectos de la transacción quedan fijados antes de que corra cualquiera. No hay un ``durante''
+con el estado a medias. Lo más parecido es que varios validators evalúen la misma transacción, que
+es lo que permite \emph{double satisfaction}: un mismo output satisface dos chequeos. Pero ahí no
+hay estado inconsistente ni reentrada; es un problema de qué verifica cada validator, más cercano
+a C1 que a E6.
 
-\subsection*{Hallazgo (formato de la Clase 7)}
-% [SEVERIDAD] Título corto
-% Ubicación / Descripción / Impacto (cuantificado) / Prueba de concepto / Recomendación / Estado
 
 % =============================================================================================
 \section{C1 · Missing UTxO authentication (Cardano), con un oráculo de precio}
 % =============================================================================================
 
 \subsection{Qué es}
-% Para alguien que no es especialista.
+En Cardano el estado de una aplicación no vive dentro del contrato: está repartido en UTxOs,
+salidas de transacciones anteriores que llevan valor y un dato adjunto (el \emph{datum}). La
+vulnerabilidad aparece cuando un validator confía en el contenido de un UTxO sin verificar
+quién lo creó. Hay dos hechos que lo hacen explotable: cualquiera puede crear un UTxO en
+cualquier dirección y con el datum que quiera, y quien arma una transacción elige qué UTxOs
+incluye. El caso típico es un oráculo de precio: un contrato que toma el precio de ``el UTxO que
+está en la dirección del oráculo'' acepta igual uno que puso ahí el atacante con un precio
+inventado. La regla que lo resume es \emph{trust no UTxO}~\cite{trustnoutxo}.
 
 \subsection{Por qué existe en EUTXO}
-% Qué característica del modelo de ejecución la hace posible.
+Un validator se ejecuta en un solo momento: cuando una transacción intenta \emph{gastar} un UTxO
+bloqueado en su dirección. Crear un output en esa dirección no lo ejecuta (es una línea más en
+los outputs de otra transacción), y leer un UTxO como \emph{reference input}~\cite{cip31}
+tampoco. El ledger tampoco valida el datum: lo escribe quien crea el UTxO, y el cast del
+validator (\texttt{expect price: Price = data}) solo verifica su forma, no su origen. El script
+controla quién \emph{saca} UTxOs de su dirección, no quién los \emph{pone}. Por eso estar en la
+dirección de un script no prueba haber pasado por sus reglas, y en el contexto que recibe el
+validator un UTxO legítimo y uno plantado se ven iguales. Una firma no resuelve esto: autentica
+a quien gasta, no el origen del UTxO. Autenticar el origen requiere algo que solo pudo producir
+la creación legítima, como un token acuñado por una policy que la controla.
 
 \subsection{Ejemplo mínimo}
-% El validator que lee el precio de un reference input.
-% Código: cardano/validators/
+El ejemplo es una venta de tokens a precio de oráculo (Figura~\ref{fig:c1-flujo}), con cuatro
+actores:
+\begin{itemize}
+  \item El \textbf{vendedor} bloquea 100~TKN en la dirección del script de la venta, con un datum
+  \texttt{Sale} que dice a quién hay que pagarle.
+  \item El \textbf{operador del oráculo} publica el precio en un UTxO ubicado en la dirección del
+  script del oráculo, con un datum \texttt{Price} (lovelace por token).
+  \item El \textbf{comprador} arma una transacción que gasta el UTxO de la venta, incluye el del
+  oráculo como reference input (lo lee sin gastarlo) y le paga al vendedor.
+  \item El \textbf{atacante} es un comprador más, que además puede crear UTxOs.
+\end{itemize}
+Al gastarse el UTxO de la venta corre su validator, que hace tres cosas: busca entre los
+reference inputs el que está en la dirección del oráculo, lee el precio de su datum, y verifica
+que los outputs le paguen al vendedor al menos cantidad~$\times$~precio. La dirección del oráculo
+está fijada como parámetro del script, así que el comprador no la puede cambiar.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, >=Stealth,
+  tx/.style={draw, rounded corners, fill=blue!7, align=center, inner sep=4pt, text width=2.3cm},
+  utxo/.style={draw, fill=yellow!12, align=center, inner sep=4pt, text width=4.4cm},
+  bad/.style={draw=red!70!black, fill=red!8},
+  lbl/.style={font=\scriptsize, align=center, above}]
+  \node[tx]        (op)  at (0, 2.4)  {Tx del operador};
+  \node[tx]        (ven) at (0, 0.9)  {Tx del vendedor};
+  \node[tx, bad]   (at)  at (0,-0.6)  {Tx del atacante\\(paso 1)};
+  \node[utxo]      (or)  at (4.7, 2.4) {\textbf{UTxO oráculo} @ dir.\ oráculo\\\texttt{Price \{ 10 ADA \}} \textit{(+ NFT en el fix)}};
+  \node[utxo]      (sa)  at (4.7, 0.9) {\textbf{UTxO venta} @ dir.\ venta\\100 TKN, \texttt{Sale \{ seller \}}};
+  \node[utxo, bad] (pl)  at (4.7,-0.6) {\textbf{UTxO plantado} @ dir.\ oráculo\\\texttt{Price \{ 1 \}}};
+  \node[tx, text width=4.6cm, minimum height=4.0cm, anchor=west] (buy) at (10.6, 0.9)
+    {\textbf{Tx de compra} (la arma el comprador)\\[5pt]
+     Corre el validator de la venta:\\[2pt]
+     \begin{minipage}{4.4cm}\raggedright
+     1. busca el reference input en la dirección del oráculo\\
+     2. lee \texttt{Price}\\
+     3. exige pago al vendedor $\geq$ 100 $\times$ precio
+     \end{minipage}};
+  \draw[->] (op) -- node[lbl] {crea} (or);
+  \draw[->] (ven) -- node[lbl] {crea} (sa);
+  \draw[->, red!70!black] (at) -- node[lbl] {crea} (pl);
+  \draw[->, dashed] (or.east) -- node[lbl] {reference input} (or.east -| buy.west);
+  \draw[->, thick] (sa.east) -- node[lbl] {input (se gasta)} (sa.east -| buy.west);
+  \draw[->, dashed, red!70!black] (pl.east) -- node[lbl] {reference input (paso 2)} (pl.east -| buy.west);
+\end{tikzpicture}
+\caption{Flujo de datos de la venta. Crear un UTxO o leerlo como reference input no ejecuta
+ningún script: solo corre el validator de la venta, al gastarse su UTxO. En rojo, el ataque: el
+UTxO plantado está en la misma dirección que el del operador.}
+\label{fig:c1-flujo}
+\end{figure}
+
+El problema está en el primer paso: el validator reconoce al oráculo por su dirección, pero no
+verifica quién creó el UTxO. El ataque tiene dos transacciones, en rojo en la figura. Primero, el
+atacante crea un UTxO en la dirección del oráculo con \texttt{Price \{ 1 \}}, y eso no ejecuta
+ningún script. Después arma la compra con ese UTxO como \emph{único} reference input. El
+validator lee el precio 1 y exige $100 \times 1 = 100$ lovelace. El atacante paga lo mínimo que
+acepta el ledger por output (2~ADA de min-ADA) y se lleva 100~TKN que al precio real (10~ADA por
+token) valen 1.000~ADA. En el código, el chequeo de \texttt{oracle\_price}
+(\path{cardano/validators/sale_vulnerable.ak}) es:
+\begin{lstlisting}[language=Aiken]
+list.find(refs, fn(i) { i.output.address.payment_credential == Script(oracle) })
+\end{lstlisting}
+Simplificaciones: la transacción gasta un solo UTxO de la venta (double satisfaction es otra
+vulnerabilidad del catálogo), y no implementamos el validator del oráculo porque el ataque nunca
+lo ejecuta: no gasta ningún UTxO suyo.
 
 \subsection{Test que la demuestra}
-% Forma de la Clase 9 (un test que pasa mostrando una aprobación indebida).
-% Salidas: cardano/outputs/ (aiken-check.txt)
+Con la forma de la Clase 9, como en EUTXO el exploit es una transacción, el test la construye
+como dato y afirma que el validator la aprueba. Que el test pase es la prueba del bug.
+\begin{lstlisting}[language=Aiken]
+test poc_planted_oracle_is_approved() {
+  let planted = oracle_input(attacker_tx, fake_price)
+  let tx = buy_tx(planted, min_ada)
+  let approved = can_buy(oracle_hash, Sale { seller }, sale_ref(), tx)
+  let with_real =
+    can_buy(oracle_hash, Sale { seller }, sale_ref(),
+            buy_tx(oracle_input(operator_tx, real_price), min_ada))
+  approved && !with_real
+}
+\end{lstlisting}
+\texttt{oracle\_input(attacker\_tx, fake\_price)} arma el UTxO plantado del paso~1: está en la
+dirección del oráculo, con precio 1, y lo creó una transacción del atacante. Es idéntico al del
+operador salvo por esa referencia, que el validator no mira. \texttt{buy\_tx(planted, min\_ada)}
+arma la compra del paso~2: gasta la venta, lee el UTxO plantado y le paga 2~ADA al vendedor.
+\texttt{can\_buy} es la lógica del validator, separada para poder llamarla desde los tests, como
+en el taller. El test afirma dos cosas. La primera es que el validator aprueba esa compra. La
+segunda es que, con el oráculo real, el mismo pago se rechaza, lo que muestra que lo único que
+cambió es el precio leído. Salida: \path{cardano/outputs/aiken-check.txt}.
 
 \subsection{Fix y su costo}
-% El fix, el mismo test dado vuelta, las ExUnits medidas y lo que complica
-% (casos de uso prohibidos, operación del oráculo).
-% Código: sale_fixed.ak, oracle_nft.ak; salidas: cardano/outputs/aiken-check.txt, cost.txt
-% A INCLUIR (decidido el 29/11, fichas #35, #49, #50 y #52):
-%  - Suposición del fix: cada actualización del precio deja el NFT en la dirección del
-%    oráculo. No se implementó el validator del oráculo: el ataque nunca lo ejecuta.
-%  - Suposición del fix al acuñar (ficha #57): la policy no mira a dónde va el NFT; lo
-%    decide la tx del operador (el único que puede gastar utxo_ref). Endurecimiento posible:
-%    exigir en la policy que el NFT salga a la dirección del oráculo con un Price válido.
-%  - Alternativa: NFT con native script (sig del operador + before slot X). Alcanza contra
-%    un atacante sin la clave, pero el operador (o quien le robe la clave) puede acuñar
-%    copias antes del slot, y no se puede testear con aiken check. Elegimos la one-shot.
-%  - Por qué la one-shot chequea cantidad == 1 y el nombre: la semilla limita a UNA tx,
-%    no a UNA unidad. El ejemplo de developers.cardano.org (One-shot policies) solo chequea
-%    que se gaste la semilla. El de la documentación de Aiken ("One-Shot" Minting Policies)
-%    sí exige un solo activo y quantity == 1, como el nuestro: https://aiken-lang.org/fundamentals/common-design-patterns
-%    Diferencias con el de Aiken: ellos permiten quemar (redeemer Burning, quantity == -1,
-%    sin semilla) y no chequean el nombre; nosotros chequeamos el nombre y no permitimos
-%    quemar (el NFT no se puede dar de baja).
+\texttt{sale\_fixed.ak} agrega una condición: el UTxO tiene que tener además el NFT del oráculo,
+comparado contra el policy id que recibe como parámetro.
+
+\begin{lstlisting}[language=Aiken]
+let at_oracle_address = i.output.address.payment_credential == Script(oracle)
+let has_nft = assets.quantity_of(i.output.value, nft_policy, oracle_nft_name) == 1
+at_oracle_address? && has_nft?
+\end{lstlisting}
+
+\noindent La pregunta es entonces qué impide que el atacante consiga ese NFT. Un token nativo se
+identifica por su policy id, que es el hash del script que autoriza acuñarlo. El atacante puede
+acuñar un \texttt{"ORACLE"} con su propia policy, pero tiene otro policy id: es otro token. Con
+nuestro policy id solo se acuña si nuestra policy aprueba. Esa policy es \texttt{oracle\_nft.ak},
+una \emph{one-shot policy} que sigue el patrón de la documentación de Aiken~\cite{aiken-patterns}.
+El flujo es así: el operador elige un UTxO propio (\texttt{utxo\_ref}) y lo fija como parámetro
+de la policy, lo que determina el policy id. Después, en una sola transacción, consume ese UTxO,
+acuña el NFT y lo manda a la dirección del oráculo junto con el primer precio. La policy verifica:
+\begin{lstlisting}[language=Aiken]
+is_output_consumed? && (asset_name == oracle_nft_name)? && (quantity == 1)?
+\end{lstlisting}
+Como un UTxO se gasta una sola vez, la policy aprueba en una única transacción de la historia,
+y ni siquiera el operador puede acuñar un segundo NFT. Eso limita a una transacción y no a una
+unidad, así que además exige que se acuñe un solo activo, con ese nombre y cantidad~1. El ejemplo
+de la documentación de Cardano~\cite{cardano-dev} solo chequea el consumo. La policy tiene seis
+tests propios: el caso legítimo y los rechazos sin consumir \texttt{utxo\_ref}, con cantidad~2,
+con otro nombre, con dos nombres y al quemar.
+
+El PoC dado vuelta es \texttt{poc\_planted\_oracle\_is\_rejected}. Está marcado \texttt{fail}
+porque en Cardano rechazar una transacción es que el script falle, y el trace muestra la causa
+(\texttt{has\_nft ? False}). Dos variantes también se rechazan: un \texttt{"ORACLE"} de otra
+policy, y el UTxO plantado puesto antes del real (el validator lo saltea y lee el precio real).
+
+El costo, medido con la misma compra legítima en los dos validators y sin traces, como se compila
+para la cadena (\texttt{cost.txt}):
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+\texttt{cost\_legit\_buy} & mem & cpu \\
+\midrule
+Vulnerable & 87,51 K & 31,69 M \\
+Fixed & 108,15 K & 37,74 M \\
+Diferencia & +20,64 K (+24\,\%) & +6,05 M (+19\,\%) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Lo que complica en el diseño: hay una policy más que desplegar y un parámetro más en la venta.
+El fix supone además que el NFT nunca sale de la dirección del oráculo: la transacción de
+acuñado (la arma el operador, el único que puede gastar ese UTxO) lo deja ahí, y cada
+actualización del precio lo preserva. Si el NFT termina en otro lado, quien lo tenga puede plantar
+un UTxO con un sello válido. Como la policy no permite quemar, el NFT tampoco se puede dar de
+baja. Una alternativa más barata es un \emph{native script} (firma del operador y un límite de
+slot): no consume ExUnits y alcanza contra alguien sin la clave, pero hasta ese slot el operador,
+o quien le robe la clave, puede acuñar copias, y no se puede testear con \texttt{aiken check}.
 
 \subsection{¿Alguna herramienta la detecta?}
-% Property tests y el checklist de la Clase 8, antes y después del fix, con la salida real.
+Para Aiken no hay un equivalente de Slither: la herramienta es el property test con
+\emph{fuzzing}, junto con el checklist de la Clase 8. La propiedad dice que, para cualquier precio
+falso menor al real y cualquier sello (ningún token, o un \texttt{"ORACLE"} de una policy de
+28~bytes al azar), un UTxO plantado delante del real no fija el precio: pagando lo que pide el
+precio falso, la compra se rechaza.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+& Property test (\texttt{-{}-seed=42}) & ¿Verifica el origen del datum? \\
+\midrule
+Vulnerable & \texttt{FAIL [after 1 test]}, contraej.\ \texttt{(0, None)} & No \\
+Fixed & \texttt{PASS [after 100 tests]} & Sí (NFT) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Las salidas están en \texttt{prop-vulnerable.txt} y \texttt{prop-fixed.txt}. La
+propiedad detecta el bug en el primer intento, pero porque la escribimos sabiendo qué buscar: la
+propiedad codifica la especificación (``el precio lo fija solo el oráculo auténtico''). El fuzzer
+encuentra el contraejemplo, no la pregunta. En el repo, la propiedad del vulnerable está marcada
+\texttt{fail}, que la hace pasar si todos los casos fallan, para que \texttt{aiken check} quede en
+verde; \texttt{generate.sh} corre una copia sin la marca.
 
 \subsection{Análogo en Ethereum}
-% Argumentado, sin código.
-
-\subsection*{Hallazgo (formato de la Clase 9)}
-% [SEVERIDAD] Título corto
-% Ubicación / Descripción / Impacto (cuantificado) / Prueba de concepto / Recomendación / Estado
+En Cardano el estado también vive en la cadena. La diferencia es quién puede escribirlo: en
+Ethereum, el storage de un contrato solo lo modifica su propio código. Nadie puede plantar un
+precio en el oráculo de otro, y leer \texttt{oracle.price()} desde una dirección fija es seguro.
+No hay un equivalente directo, pero sí el mismo error de fondo, que es confiar en una fuente que
+elige quien llama. Aparece de dos formas. En la primera, un contrato recibe como parámetro la
+dirección de un token, un pool o un oráculo, y el atacante pasa uno propio: es el equivalente de
+elegir el reference input. En la segunda, la fuente es legítima pero manipulable, como el precio
+spot de un AMM movido con un flash loan (E4). En E6 aparece el mismo patrón: el vault confía en
+un executor que elige el usuario. Por eso hablamos de análogo y no de equivalente.
 
 % =============================================================================================
 \section{Comparación entre los dos modelos}
@@ -124,9 +514,24 @@
 % =============================================================================================
 \begin{thebibliography}{9}
 % =============================================================================================
-% TODO: fuentes de E6 (Mastering Ethereum cap. 9, código verificado, PoC, OpenZeppelin)
-% TODO: fuentes de C1 (Mastering Cardano cap. 8, MLabs, Vacuumlabs, CIP-31)
-\bibitem{placeholder} \textit{(completar)}
+% TODO: fuentes de C1 que faltan (Mastering Cardano cap. 8, MLabs).
+\bibitem{owasp-reentrancy} OWASP Smart Contract Top 10, \textit{SC08: Reentrancy Attacks}.
+  \url{https://scs.owasp.org/sctop10/SC08-ReentrancyAttacks/}
+\bibitem{mastering-eth} A. Antonopoulos, G. Wood et al., \textit{Mastering Ethereum}, 2.ª ed., cap. 9,
+  ``Real-world example: Libertify''. \url{https://masteringethereum.xyz/chapter_9.html}
+\bibitem{libertify-poc} evm-hack-registry, \textit{2023-07-Libertify\_exp} (PoC, análisis y traza),
+  commit \texttt{66c7e76}. \url{https://github.com/sanbir/evm-hack-registry/tree/66c7e76e6d02fc89a139ef139fb9bcb1fb5514a1/2023-07-Libertify_exp}.
+  Código verificado del vault: Polygon, \texttt{0x9c80a455ecaca7025A45F5fa3b85Fd6A462a447b}.
+\bibitem{oz-guard} OpenZeppelin Contracts v5.4.0, \texttt{ReentrancyGuardTransient.sol}.
+  \url{https://github.com/OpenZeppelin/openzeppelin-contracts/blob/v5.4.0/contracts/utils/ReentrancyGuardTransient.sol}
+\bibitem{slither} Slither 0.11.6, \url{https://github.com/crytic/slither}
+\bibitem{trustnoutxo} Invariant0, \textit{Cardano vulnerabilities \#3: Trust no UTxO}, Medium.
+  \url{https://medium.com/@invariant0/cardano-vulnerabilities-3-trust-no-utxo-b252650ac2b9}
+\bibitem{cip31} CIP-31, \textit{Reference inputs}. \url{https://cips.cardano.org/cip/CIP-0031}
+\bibitem{aiken-patterns} Aiken, \textit{Common design patterns: ``One-Shot'' Minting Policies}.
+  \url{https://aiken-lang.org/fundamentals/common-design-patterns}
+\bibitem{cardano-dev} Cardano Developer Portal, \textit{Write a validator: One-shot policies}.
+  \url{https://developers.cardano.org/docs/developers/curriculum/smart-contracts/write-a-validator/\#one-shot-policies}
 \end{thebibliography}
 
 \end{document}

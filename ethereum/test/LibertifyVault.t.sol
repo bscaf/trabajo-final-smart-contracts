@@ -79,7 +79,7 @@ contract LibertifyVaultTest is Test {
         attacker.attack(100 ether, 100 ether);
 
         // El atacante puso 200 y se llevó 225: los 25 de más son de Alice.
-        assertEq(address(attacker).balance, 225 ether, "el attacker gana 25 ETH");
+        assertEq(address(attacker).balance, 225 ether, "el atacante gana 25 ETH");
 
         // A Alice le quedan 100 shares de las 100 que hay, pero el vault tiene solo 75 ETH.
         vm.prank(alice);
