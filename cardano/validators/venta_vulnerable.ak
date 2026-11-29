@@ -15,9 +15,9 @@ use tipos.{Precio, Venta}
 
 // El token que se vende .
 pub const token_policy: ByteArray = #"70c0"
+
 pub const token_name: ByteArray = "TKN"
 
-.
 // Buscamos el primer utxo que apunte al adress del oráculo
 // Acá está parte del problema, ya que vamos a tomar cualquiera que tenga la dirección como oráculo válido
 pub fn precio_del_oraculo(oraculo: ByteArray, refs: List<Input>) -> Int {
@@ -46,7 +46,6 @@ pub fn pagado_a(vendedor: ByteArray, outputs: List<Output>) -> Int {
   )
 }
 
-.
 pub fn puede_comprar(
   oraculo: ByteArray,
   venta: Venta,
@@ -122,7 +121,8 @@ fn input_venta() -> Input {
     output_reference: ref_venta(),
     output: Output {
       address: address.from_script(venta_hash),
-      value: assets.from_lovelace(min_ada) //min_ada
+      value: assets.from_lovelace(min_ada)
+        //min_ada
         |> assets.add(token_policy, token_name, cantidad),
       datum: InlineDatum(Venta { vendedor }),
       reference_script: None,
@@ -173,12 +173,17 @@ fn tx_compra(oraculo: Input, monto: Int) -> Transaction {
 // ---------------------------------------------------------------------------
 
 test compra_al_precio_real_se_aprueba() {
-  let tx = tx_compra(input_oraculo(tx_operador, precio_real), cantidad * precio_real)
+  let tx =
+    tx_compra(input_oraculo(tx_operador, precio_real), cantidad * precio_real)
   puede_comprar(oraculo_hash, Venta { vendedor }, ref_venta(), tx)
 }
 
 test compra_pagando_de_menos_se_rechaza() {
-  let tx = tx_compra(input_oraculo(tx_operador, precio_real), cantidad * precio_real - 1)
+  let tx =
+    tx_compra(
+      input_oraculo(tx_operador, precio_real),
+      cantidad * precio_real - 1,
+    )
   !puede_comprar(oraculo_hash, Venta { vendedor }, ref_venta(), tx)
 }
 
@@ -194,7 +199,6 @@ test compra_pagando_de_menos_se_rechaza() {
 // atacante paga lo mínimo que acepta el ledger (2 ADA) y se lleva todo a un valor menor de lo qu debería
 
 test poc_oraculo_plantado_se_aprueba() {
-
   let plantado = input_oraculo(tx_atacante, precio_falso)
   let tx = tx_compra(plantado, min_ada)
   let aprueba = puede_comprar(oraculo_hash, Venta { vendedor }, ref_venta(), tx)
