@@ -27,9 +27,11 @@ lo produjo.
 | Carpeta | Qué hay |
 |---|---|
 | `ethereum/src/` | Los contratos: la versión vulnerable y la arreglada |
-| `ethereum/test/` | Los PoCs y los contratos atacantes |
+| `ethereum/test/` | Los PoCs (también con fuzz), los contratos atacantes y el setup común (`utils/`) |
 | `ethereum/outputs/` | Salidas reales de Slither y de `forge test --gas-report` |
 | `cardano/validators/` | La venta vulnerable y la arreglada, y la minting policy del NFT, con sus tests |
-| `cardano/lib/` | Los tipos compartidos (datums) |
+| `cardano/lib/` | Los tipos compartidos (datums) y `fixtures.ak`, los UTxOs y las tx de los tests |
 | `cardano/outputs/` | Salidas reales de `aiken check` (ExUnits, property tests) |
+| `informe/` | El informe en LaTeX (`make`); las figuras TikZ están en `fig-*.tex` |
+| `presentacion/` | Slides en Beamer (`make`) y `guion.md` (tiempos y qué correr en vivo) |
 | `referencia/` | Código de terceros usado como fuente (no se compila) |

@@ -12,11 +12,16 @@ pragma solidity ^0.8.26;
 //
 // Como en el original, el valor del depósito se conoce recién en el paso 2: las shares NO se
 // pueden calcular antes de la llamada externa (no se puede aplicar CEI).
-//
+
 // Simplificaciones:
-//   - ETH en vez de dos tokens ERC-20. Se "swapea" todo el depósito, no una parte.
-//   - Sin precio de Chainlink: `nav` es el saldo de ETH del vault.
-//   - No hay fees, owner, lista de sanciones, límites ni proxies.
+//   - ETH en vez de dos tokens ERC-20. Nos pareció que no iba al caso
+//   - Debido a esto, no necesitamos un oráculo para conocer el net asset value (nav): `nav` ahora es el saldo de ETH del vault.
+
+
+// Fuera de alcance (otros bugs que están presentes pero no consideramos, porque no es el foco del del ejemplo):
+//   - `receive()` acepta ETH de cualquiera, y `nav` es el saldo: una donación mueve el valor de
+//     las shares (el inflation attack del primer depositante, E5 del catálogo).
+//   - `exit` con `totalSupply == 0` divide por cero y revierte.
 // =============================================================================================
 
 /// El router externo (1inch en el original). Tiene dirección fija, pero le pasa los fondos y el
@@ -41,8 +46,9 @@ contract LibertifyVault {
     function deposit(address executor) external payable returns (uint256 shares) {
         if (msg.value == 0) revert ZeroDeposit();
 
-        uint256 nav = address(this).balance - msg.value; // (1) foto ANTES, sin este depósito
+        uint256 nav = address(this).balance - msg.value; // (1) foto ANTES, sin este depósito (para emular cómo Libertify no lo tenía en cuenta)
 
+        // Simplificamos un poco la llamada, originalmente es el calldatta y lo decodifica el router
         uint256 returnAmount = router.swap{value: msg.value}(executor); // (2) LLAMADA EXTERNA
 
         uint256 supply = totalSupply; // (3) se lee DESPUÉS: si alguien entró, ya cambió

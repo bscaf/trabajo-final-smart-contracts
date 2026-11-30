@@ -1,19 +1,16 @@
 $ forge test -vv
 
-Compiling 2 files with Solc 0.8.26
-Solc 0.8.26 finished in 631.31ms
-Compiler run successful!
+No files changed, compilation skipped
 
-Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] test_Exploit_FailsAgainstFix() (gas: 1311831)
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 920.06µs (447.38µs CPU time)
+Ran 3 tests for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
+[PASS] testFuzz_Exploit_AlwaysReverts(uint256,uint256) (runs: 256, μ: 475653, ~: 476294)
+[PASS] test_Exploit_FailsAgainstFix() (gas: 468213)
+[PASS] test_TwoDepositsInSameTxWork() (gas: 346716)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 17.88ms (17.67ms CPU time)
 
-Ran 5 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
-[PASS] test_ExitReturnsDeposits() (gas: 165856)
+Ran 2 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
+[PASS] testFuzz_Exploit_AlwaysProfits(uint256,uint256) (runs: 256, μ: 530463, ~: 531093)
 [PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 527542)
-[PASS] test_FirstDepositGetsOneSharePerWei() (gas: 102492)
-[PASS] test_RevertsWithoutValue() (gas: 13934)
-[PASS] test_SecondDepositGetsProportionalShares() (gas: 166364)
-Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 1.57ms (958.82µs CPU time)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 20.97ms (20.50ms CPU time)
 
-Ran 2 test suites in 16.33ms (2.49ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)
+Ran 2 test suites in 21.78ms (38.86ms CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)

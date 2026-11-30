@@ -21,37 +21,42 @@
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.2}Por qué existe en el modelo de cuentas}{1}{subsection.1.2}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.3}Ejemplo mínimo}{1}{subsection.1.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{El caso real.}{1}{subsection.1.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Nuestro modelo.}{2}{lstnumber.-1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Nuestro modelo.}{2}{Item.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces El ataque en nuestro modelo. Alice depositó 100 ETH antes. En rojo, la ventana de reentrada: el depósito de afuera está en pausa entre (1) y (3), y el de adentro corre completo en el medio. El de afuera combina una \texttt  {nav} de antes con una \texttt  {supply} de después.}}{2}{figure.1}\protected@file@percent }
+\newlabel{fig:e6-flujo}{{1}{2}{El ataque en nuestro modelo. Alice depositó 100 ETH antes. En rojo, la ventana de reentrada: el depósito de afuera está en pausa entre (1) y (3), y el de adentro corre completo en el medio. El de afuera combina una \texttt {nav} de antes con una \texttt {supply} de después}{figure.1}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.4}Test que la demuestra}{2}{subsection.1.4}\protected@file@percent }
+\citation{mastering-eth}
 \citation{oz-guard}
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces El ataque en nuestro modelo. Alice depositó 100 ETH antes. En rojo, la ventana de reentrada: el depósito de afuera está en pausa entre (1) y (3), y el de adentro corre completo en el medio. El de afuera combina una \texttt  {nav} de antes con una \texttt  {supply} de después.}}{3}{figure.1}\protected@file@percent }
-\newlabel{fig:e6-flujo}{{1}{3}{El ataque en nuestro modelo. Alice depositó 100 ETH antes. En rojo, la ventana de reentrada: el depósito de afuera está en pausa entre (1) y (3), y el de adentro corre completo en el medio. El de afuera combina una \texttt {nav} de antes con una \texttt {supply} de después}{figure.1}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.5}Fix y su costo}{3}{subsection.1.5}\protected@file@percent }
 \citation{slither}
 \citation{trustnoutxo}
+\citation{mlabs}
+\citation{mastering-cardano}
 \citation{cip31}
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.6}¿Alguna herramienta la detecta?}{4}{subsection.1.6}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {1.7}Análogo en Cardano}{4}{subsection.1.7}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {2}C1 · Missing UTxO authentication (Cardano), con un oráculo de precio}{4}{section.2}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Qué es}{4}{subsection.2.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Por qué existe en EUTXO}{4}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Por qué existe en EUTXO}{5}{subsection.2.2}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Ejemplo mínimo}{5}{subsection.2.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Flujo de datos de la venta. Crear un UTxO o leerlo como reference input no ejecuta ningún script: solo corre el validator de la venta, al gastarse su UTxO. En rojo, el ataque: el UTxO plantado está en la misma dirección que el del operador.}}{5}{figure.2}\protected@file@percent }
-\newlabel{fig:c1-flujo}{{2}{5}{Flujo de datos de la venta. Crear un UTxO o leerlo como reference input no ejecuta ningún script: solo corre el validator de la venta, al gastarse su UTxO. En rojo, el ataque: el UTxO plantado está en la misma dirección que el del operador}{figure.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Test que la demuestra}{5}{subsection.2.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Flujo de datos de la venta. Las flechas siguen a los datos: de una transacción al UTxO que crea, y de un UTxO a la transacción que lo gasta (continua) o lo lee (punteada). Crear un UTxO o leerlo como reference input no ejecuta ningún script: solo corre el validator de la venta, al gastarse su UTxO. En rojo, el ataque: el UTxO plantado está en la misma dirección que el del operador.}}{5}{figure.2}\protected@file@percent }
+\newlabel{fig:c1-flujo}{{2}{5}{Flujo de datos de la venta. Las flechas siguen a los datos: de una transacción al UTxO que crea, y de un UTxO a la transacción que lo gasta (continua) o lo lee (punteada). Crear un UTxO o leerlo como reference input no ejecuta ningún script: solo corre el validator de la venta, al gastarse su UTxO. En rojo, el ataque: el UTxO plantado está en la misma dirección que el del operador}{figure.2}{}}
+\citation{mlabs}
 \citation{aiken-patterns}
 \citation{cardano-dev}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}Test que la demuestra}{6}{subsection.2.4}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.5}Fix y su costo}{6}{subsection.2.5}\protected@file@percent }
 \bibcite{owasp-reentrancy}{1}
 \bibcite{mastering-eth}{2}
 \bibcite{libertify-poc}{3}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.6}¿Alguna herramienta la detecta?}{7}{subsection.2.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.7}Análogo en Ethereum}{7}{subsection.2.7}\protected@file@percent }
 \bibcite{oz-guard}{4}
 \bibcite{slither}{5}
 \bibcite{trustnoutxo}{6}
-\bibcite{cip31}{7}
-\bibcite{aiken-patterns}{8}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.6}¿Alguna herramienta la detecta?}{7}{subsection.2.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.7}Análogo en Ethereum}{7}{subsection.2.7}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {3}Comparación entre los dos modelos}{7}{section.3}\protected@file@percent }
-\bibcite{cardano-dev}{9}
+\bibcite{mlabs}{7}
+\bibcite{mastering-cardano}{8}
+\bibcite{cip31}{9}
+\bibcite{aiken-patterns}{10}
+\bibcite{cardano-dev}{11}
 \gdef \@abspage@last{8}

@@ -17,7 +17,10 @@ $ aiken check --seed=42
     │ PASS [mem:  44.74 K, cpu:  14.32 M] mint_other_name_is_rejected
     │ · with traces
     │ | asset_name == oracle_nft_name ? False
-    │ PASS [mem:  44.04 K, cpu:  14.08 M] burn_is_rejected
+    │ PASS [mem:  46.31 K, cpu:  14.86 M] burn_is_rejected
+    │ · with traces
+    │ | quantity == 1 ? False
+    │ PASS [mem:  44.04 K, cpu:  14.08 M] burn_later_is_rejected
     │ · with traces
     │ | is_output_consumed ? False
     │ PASS [mem:  63.89 K, cpu:  19.38 M] mint_two_names_is_rejected
@@ -27,57 +30,33 @@ $ aiken check --seed=42
     │     self.mint
     │       |> assets.tokens(policy_id)
     │       |> dict.to_pairs()
-    ┕━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6 tests | 6 passed | 0 failed
+    ┕━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7 tests | 7 passed | 0 failed
 
 
     ┍━ sale_fixed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    │ PASS [mem: 127.24 K, cpu:  38.63 M] poc_planted_oracle_is_rejected
+    │ PASS [mem: 127.20 K, cpu:  38.42 M] poc_planted_oracle_is_rejected
     │ · with traces
     │ | the validator crashed / exited prematurely
-    │ | has_nft ? False
-    │ x <expected> Some(ref) =
-    │     list.find(
-    │       refs,
-    │       fn(i) {
-    │         let at_oracle_address =
-    │           i.output.address.payment_credential == Script(oracle)
-    │         let has_nft =
-    │           assets.quantity_of(i.output.value, nft_policy, oracle_nft_name) == 1
-    │         at_oracle_address? && has_nft?
-    │       },
-    │     )
-    │ PASS [mem: 127.95 K, cpu:  40.53 M] poc_nft_from_other_policy_is_rejected
+    │ | ningún reference input tiene el NFT del oráculo
+    │ PASS [mem: 127.92 K, cpu:  40.32 M] poc_nft_from_other_policy_is_rejected
     │ · with traces
     │ | the validator crashed / exited prematurely
-    │ | has_nft ? False
-    │ x <expected> Some(ref) =
-    │     list.find(
-    │       refs,
-    │       fn(i) {
-    │         let at_oracle_address =
-    │           i.output.address.payment_credential == Script(oracle)
-    │         let has_nft =
-    │           assets.quantity_of(i.output.value, nft_policy, oracle_nft_name) == 1
-    │         at_oracle_address? && has_nft?
-    │       },
-    │     )
-    │ PASS [mem: 419.57 K, cpu: 134.95 M] poc_planted_next_to_real_reads_real
+    │ | ningún reference input tiene el NFT del oráculo
+    │ PASS [mem: 412.69 K, cpu: 133.14 M] poc_planted_next_to_real_reads_real
     │ · with traces
-    │ | has_nft ? False
     │ | paid_to(sale.seller, tx.outputs) >= quantity * price ? False
-    │ | has_nft ? False
     │ PASS [after 100 tests] prop_planted_oracle_does_not_set_price
-    │ PASS [mem: 114.15 K, cpu:  39.24 M] cost_legit_buy
-    ┕━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ with --seed=42 → 5 tests | 5 passed | 0 failed
+    │ PASS [mem: 112.75 K, cpu:  38.86 M] cost_legit_buy
+    ┕━━━━━━━━━━━━━━━━━━━━━━━━━━━ with --seed=42 → 5 tests | 5 passed | 0 failed
 
 
     ┍━ sale_vulnerable ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    │ PASS [mem: 315.97 K, cpu: 102.43 M] poc_planted_oracle_is_approved
+    │ PASS [mem: 331.71 K, cpu: 106.81 M] poc_planted_oracle_is_approved
     │ · with traces
     │ | paid_to(sale.seller, tx.outputs) >= quantity * price ? False
     │ PASS [after 100 tests] prop_planted_oracle_does_not_set_price
-    │ PASS [mem:  92.80 K, cpu:  32.99 M] cost_legit_buy
+    │ PASS [mem:  92.10 K, cpu:  32.81 M] cost_legit_buy
     ┕━━━━━━━━━━━━━━━━━━━━ with --seed=42 → 3 tests | 3 passed | 0 failed
 
 
-      Summary 212 checks, 0 errors, 0 warnings
+      Summary 213 checks, 0 errors, 0 warnings

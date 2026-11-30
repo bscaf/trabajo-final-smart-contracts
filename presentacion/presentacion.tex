@@ -1,0 +1,290 @@
+% Presentación del trabajo final (~10 min: 5 por vulnerabilidad). Compilar con `make`.
+% Los recuadros amarillos son los comandos que se corren en vivo (en /curso/ethereum o
+% /curso/cardano, dentro de la imagen). El guion (qué decir, cuánto dura cada parte) está en guion.md.
+\documentclass[11pt,aspectratio=169]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+% --- Estilo: sobrio, sin navegación ---------------------------------------------------------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{acento}{RGB}{30,70,130}
+\definecolor{rojo}{RGB}{160,30,30}
+\setbeamercolor{frametitle}{fg=acento}
+\setbeamercolor{title}{fg=acento}
+\setbeamercolor{structure}{fg=acento}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamertemplate{itemize items}{\textbullet}
+\setbeamertemplate{footline}{\hfill\scriptsize\color{black!50}\insertframenumber\hspace{1em}\vspace{0.6em}}
+
+% Comando para correr en vivo. Varias líneas: separarlas con \\.
+\newcommand{\demo}[1]{%
+  \begin{center}\colorbox{yellow!25}{\begin{tabular}{@{}>{\ttfamily\footnotesize}l@{}}#1\end{tabular}}\end{center}}
+
+\lstset{basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, columns=fullflexible,
+  keywordstyle=\bfseries\color{acento}, commentstyle=\itshape\color{black!55},
+  showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {×}{{$\times$}}1}
+\lstdefinelanguage{Solidity}{
+  morekeywords={function,returns,return,external,public,payable,uint256,address,modifier,if,revert},
+  sensitive=true, morecomment=[l]{//}}
+\lstdefinelanguage{Aiken}{
+  morekeywords={let,fn,test,fail,via,expect,when,is,True,False,Some,None},
+  sensitive=true, morecomment=[l]{//}}
+
+\title{Explicá una vulnerabilidad}
+\subtitle{E6 Reentrancy (Libertify) \quad·\quad C1 Missing UTxO authentication}
+\author{% TODO: integrantes
+}
+\date{Intro a la Programación y Análisis de Smart Contracts · DC UBA · 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% =============================================================================================
+% E6
+% =============================================================================================
+\section{E6}
+
+\begin{frame}{E6 · Reentrancy: qué es}
+  \begin{itemize}
+    \item Llamar a otro contrato es \textbf{cederle el control}: mi ejecución queda en pausa.
+    \item Si el llamado no es de confianza y no se toman medidas, puede \textbf{volver a entrar} mientras estoy 
+      con mi estado a medio actualizar.
+    \item Variante clásica: \texttt{withdraw} manda el ETH antes de actualizar el estado, permitiendo withdraws "ilimitados".
+    \item Nuestra variante: No reentramos más de una vez; hacemos que el contrato
+      \textbf{combine un dato leído antes y otro leído después} de la llamada externa.
+  \end{itemize}
+  \vfill
+  \small\color{black!60} Por qué en Ethereum: llamadas sincrónicas en medio de la ejecución,
+  estado en el storage del contrato, nada impide re-entrar por defecto.
+\end{frame}
+
+\begin{frame}[fragile]{Libertify (Polygon, julio 2023)}
+  \begin{itemize}
+    \item \texttt{LibertiVault}: Fondo de inversión. Depositás WETH, recibís \emph{shares}; \texttt{exit()} las quema y paga tu parte.
+    \item Al depositar, hace una llamada externa a un contrato (un router), que a su vez llama a una dirección (executor)
+      \textbf{elegida por el usuario} en el calldata de la tx.
+    \item El router era confiable (dirección hardcodeada incluso); \textbf{el código al que este llamaba, no}.
+  \end{itemize}
+  \vspace{0.5em}
+  \begin{lstlisting}[language=Solidity]
+uint256 nav = ...;                         // (1) foto ANTES
+returnAmount = userSwap(data, ...);        // (2) llamada externa, cambia estado 
+uint256 supply = totalSupply();            // (3) se lee DESPUÉS
+shares = supply * valor / nav;
+  \end{lstlisting}
+
+\end{frame}
+
+\begin{frame}{Dato de color: el audit}
+  \centering
+  \includegraphics[width=\textwidth]{img/hacken-libertify-reaudit.png}\\[8pt]
+  \raggedright
+  Re-audit de Hacken del vault: \textbf{6 de julio de 2023}. El ataque: \textbf{11 de julio},
+  cinco días después. \quad\emph{Un audit es una foto, no una garantía.}
+  \vfill
+  \tiny\color{black!50} hacken.io/audits/libertify/sca-re-audit-libertify-vault-jul2023
+\end{frame}
+
+\begin{frame}{Nuestro modelo: el ataque}
+  \centering
+  \resizebox{!}{0.78\textheight}{\input{../informe/fig-e6-flujo}}\\[2pt]
+  \footnotesize Alice depositó 100 antes. El de afuera combina \texttt{nav} de antes con \texttt{supply} de después.
+\end{frame}
+
+\begin{frame}[fragile]{El test que la demuestra (forma Clase 7)}
+  \begin{lstlisting}[language=Solidity]
+vault.deposit{value: 100 ether}(address(honest));     // Alice
+MaliciousExecutor attacker = new MaliciousExecutor{value: 200 ether}(vault);
+attacker.attack(100 ether, 100 ether);
+assertEq(address(attacker).balance, 225 ether);   // pone 200, se lleva 225
+assertEq(vault.exit(), 75 ether);                 // Alice recupera 75 de 100
+  \end{lstlisting}
+  \demo{\$ forge test -{}-match-test test\_Exploit\_Reentrancy -vvvv}
+\end{frame}
+
+\begin{frame}{Fix: \texttt{nonReentrant} en transient storage}
+  \begin{itemize}
+    \item \textbf{CEI no aplica}: las shares dependen de \texttt{returnAmount}, que existe recién después del swap.
+    \item Lock en \texttt{deposit} y \texttt{exit} (\texttt{tload}/\texttt{tstore}, slot de
+      \texttt{ReentrancyGuardTransient} de OZ). El depósito de adentro revierte $\to$ se deshace todo.
+    \item \textbf{Prohíbe}: que un executor deposite o retire durante el swap, aunque sea de buena fe.
+  \end{itemize}
+  \begin{center}\small
+  \begin{tabular}{lrrr}
+    \toprule
+    Gas & \texttt{deposit} & \texttt{exit} & deploy \\
+    \midrule
+    Vulnerable & 102.800 & 31.568 & 480.496 \\
+    Fixed & 103.145 & 31.844 & 551.487 \\
+    \textbf{Diferencia} & \textbf{+345} & \textbf{+276} & +70.991 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \demo{\$ forge test -{}-match-test test\_Exploit\_FailsAgainstFix -vvvv \\ \$ forge test -{}-gas-report}
+\end{frame}
+
+\begin{frame}{¿Slither la detecta? \quad \textcolor{rojo}{Detecta otra cosa}}
+  \begin{center}\small
+  \begin{tabular}{llcc}
+    \toprule
+    Detector & Qué señala & Vuln. & Fixed \\
+    \midrule
+    \texttt{reentrancy-benign} (Low) & estado escrito después del swap & sí & sí \\
+    \texttt{incorrect-equality} & \texttt{supply == 0} & sí & sí \\
+    \texttt{low-level-calls} & el \texttt{call} de \texttt{exit} & sí & sí \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item Marca el lugar correcto pero lo llama \emph{benigno}.
+    \item \texttt{reentrancy-no-eth} busca una \textbf{variable de estado} leída antes y escrita después:
+      \texttt{nav} sale de \texttt{address(this).balance}, que no lo es.
+    \item Después del fix sigue igual: no reconoce el lock.
+  \end{itemize}
+  \demo{\$ slither src/LibertifyVault.sol}
+\end{frame}
+
+\begin{frame}{¿Y en Cardano?}
+  \begin{itemize}
+    \item \textbf{No existe}: no por falta de estado (vive en los UTxOs), sino porque
+      \textbf{no hay ejecución intercalada}.
+    \item Un validator es una función pura sobre la transacción \textbf{ya armada}: no llama a otros
+      scripts, nadie lo interrumpe, todos los efectos están fijados antes de que corra.
+    \item No hay un ``durante'' con el estado a medias.
+    \item Lo más parecido: varios validators sobre la misma tx $\to$ \emph{double satisfaction},
+      que es un problema de \emph{qué verifica} cada uno (más cerca de C1).
+  \end{itemize}
+\end{frame}
+
+% =============================================================================================
+% C1
+% =============================================================================================
+\section{C1}
+
+\begin{frame}{C1 · Missing UTxO authentication: qué es}
+  \begin{itemize}
+    \item El estado de una app de Cardano está repartido en \textbf{UTxOs} con un \emph{datum}.
+    \item \textbf{Cualquiera} puede crear un UTxO en cualquier dirección, con el datum que quiera.
+    \item Quien arma la tx \textbf{elige} qué UTxOs incluye.
+    \item Si un validator confía en ``el UTxO que está en la dirección del oráculo'', acepta igual
+      uno plantado con un precio inventado. \quad \emph{Trust no UTxO.}
+  \end{itemize}
+  \vfill
+  \small\color{black!60} Por qué en EUTXO: un script solo corre al \emph{gastar} desde su dirección.
+  Crear un output ahí, o leerlo como reference input, no ejecuta nada. Controla quién \emph{saca}, no quién \emph{pone}.
+\end{frame}
+
+\begin{frame}{Ejemplo: venta de tokens a precio de oráculo}
+  \centering
+  \resizebox{\textwidth}{!}{\input{../informe/fig-c1-flujo}}\\[6pt]
+  \small Precio real 10 ADA/TKN. Plantado: \texttt{Price \{ 1 \}} $\to$ exige 100 lovelace.\\
+  El atacante paga 2 ADA (min-ADA) y se lleva \textbf{100 TKN = 1.000 ADA}.
+\end{frame}
+
+\begin{frame}[fragile]{El test que la demuestra (forma Clase 9)}
+  El chequeo vulnerable: solo mira la dirección.
+  \begin{lstlisting}[language=Aiken]
+let is_oracle = fn(i: Input) { i.output.address.payment_credential == Script(oracle) }
+  \end{lstlisting}
+  El exploit es una tx: el test la arma como dato y afirma que \textbf{se aprueba}.
+  \begin{lstlisting}[language=Aiken]
+test poc_planted_oracle_is_approved() {
+  let planted = oracle_input(attacker_tx, fake_price, None)
+  let approved = buy(buy_tx([planted], min_ada))
+  let with_real = buy(buy_tx([real_oracle()], min_ada))
+  approved && !with_real      // con el oráculo real, el mismo pago se rechaza
+}
+  \end{lstlisting}
+  \demo{\$ aiken check -m sale\_vulnerable.\{poc\_\}}
+\end{frame}
+
+\begin{frame}[fragile]{Fix: confiar en el token, no en la dirección}
+  \begin{lstlisting}[language=Aiken]
+let has_nft = assets.quantity_of(i.output.value, nft_policy, oracle_nft_name) == 1
+at_oracle_address && has_nft
+  \end{lstlisting}
+  \begin{itemize}
+    \item ¿Por qué no lo falsifica? Un token se identifica por su \textbf{policy id} (hash del script):
+      un \texttt{"ORACLE"} del atacante es otro token.
+    \item \textbf{One-shot policy}: exige consumir un UTxO fijo $\Rightarrow$ aprueba en una sola tx de
+      la historia. Además: cantidad 1 y ese nombre.
+    \item Supone que el NFT nunca sale de la dirección del oráculo.
+  \end{itemize}
+  \begin{center}\small
+  \begin{tabular}{lrr}
+    \toprule
+    \texttt{cost\_legit\_buy} & mem & cpu \\
+    \midrule
+    Vulnerable & 87,51 K & 31,69 M \\
+    Fixed & 108,15 K & 37,74 M \\
+    \textbf{Diferencia} & \textbf{+24\,\%} & \textbf{+19\,\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \demo{\$ aiken check -m sale\_fixed.\{poc\_\} \\ \$ aiken check -m cost\_ -{}-trace-level silent}
+\end{frame}
+
+\begin{frame}{¿Alguna herramienta? Property test con fuzzing}
+  \emph{Para todo precio falso menor al real y todo sello (nada, o un \texttt{"ORACLE"} de otra policy),
+  un UTxO plantado delante del real no fija el precio.}
+  \begin{center}\small
+  \begin{tabular}{lll}
+    \toprule
+    & \texttt{-{}-seed=42} & ¿Verifica el origen? \\
+    \midrule
+    Vulnerable & \texttt{FAIL [after 1 test]}, contraej.\ \texttt{(0, None)} & No \\
+    Fixed & \texttt{PASS [after 100 tests]} & Sí (NFT) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item No hay un Slither para Aiken.
+    \item Lo encuentra al primer intento \textbf{porque la propiedad codifica la especificación}.
+      El fuzzer encuentra el contraejemplo, no la pregunta.
+  \end{itemize}
+  \demo{\$ aiken check -m prop\_ -{}-seed=42}
+\end{frame}
+
+\begin{frame}{¿Y en Ethereum?}
+  \begin{itemize}
+    \item \textbf{No hay equivalente directo}: el storage de un contrato solo lo escribe su propio código.
+      Nadie planta un precio en el oráculo de otro; \texttt{oracle.price()} desde una dirección fija es seguro.
+    \item \textbf{Sí el mismo error de fondo}: confiar en una fuente que elige quien llama.
+    \begin{itemize}
+      \item Dirección de token / pool / oráculo recibida como parámetro $\approx$ elegir el reference input.
+      \item Fuente legítima pero manipulable: precio spot de un AMM con flash loan (E4).
+      \item En E6: el vault confía en un executor que elige el usuario.
+    \end{itemize}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Resumen}
+  \begin{center}\small
+  \begin{tabular}{p{3cm}p{5cm}p{5cm}}
+    \toprule
+    & E6 · Reentrancy & C1 · UTxO authentication \\
+    \midrule
+    La causa & ejecución intercalada: el llamado corre en medio & cualquiera escribe UTxOs; el que arma la tx elige \\
+    El test & ataque que roba (225 de 200) & tx indebida que se aprueba \\
+    El fix & lock en transient (+345 gas) & NFT one-shot (+24\,\% mem) \\
+    La herramienta & Slither: otra cosa & property test: sí, si sabés qué preguntar \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vfill
+  \centering\small Repo: \texttt{github.com/bscaf/trabajo-final-smart-contracts}
+\end{frame}
+
+\end{document}

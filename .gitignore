@@ -19,3 +19,16 @@ cardano/artifacts/
 # Informe (LaTeX)
 informe/build/
 informe/build.log
+presentacion/build/
+presentacion/build.log
+# Auxiliares que deja un editor que compila al lado del .tex (el Makefile usa build/)
+*.aux
+*.fls
+*.fdb_latexmk
+*.out
+*.synctex.gz
+*.nav
+*.snm
+*.toc
+*.vrb
+informe/informe.log

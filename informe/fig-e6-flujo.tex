@@ -1,0 +1,23 @@
+% Figura compartida por informe.tex y ../presentacion/presentacion.tex
+\begin{tikzpicture}[font=\footnotesize, >=Stealth,
+  life/.style={draw=black!40, dashed},
+  hd/.style={draw, rounded corners, fill=blue!7, minimum width=2.6cm, align=center},
+  msg/.style={->},
+  lbl/.style={font=\scriptsize, above, align=center},
+  note/.style={font=\scriptsize, align=left, fill=yellow!12, draw=black!30, inner sep=2pt}]
+  \node[hd] (A) at (0,0) {Atacante\\(\texttt{MaliciousExecutor})};
+  \node[hd] (V) at (6.2,0) {\texttt{LibertifyVault}};
+  \node[hd] (R) at (11.6,0) {\texttt{Router}};
+  \fill[red!8] (5.95,-1.05) rectangle (6.45,-5.45);
+  \foreach \n in {A,V,R} \draw[life] (\n.south) -- ++(0,-7.3);
+  \draw[msg] (0,-0.9) -- node[lbl]{\texttt{deposit\{100\}} (afuera)} (6.2,-0.9);
+  \node[note, anchor=west] at (6.55,-1.15) {(1) \texttt{nav} = 100 (foto)};
+  \draw[msg] (6.2,-2.05) -- node[lbl]{\texttt{swap(executor = atacante)}} (11.6,-2.05);
+  \draw[msg] (11.6,-2.75) -- node[lbl]{\texttt{callBytes} $\to$ \texttt{fallback}} (0,-2.75);
+  \draw[msg, red!70!black] (0,-3.45) -- node[lbl]{\texttt{deposit\{100\}} (adentro, re-entra)} (6.2,-3.45);
+  \node[note, anchor=west] at (6.55,-3.75) {corre completo: +100 shares,\\\texttt{totalSupply} 100 $\to$ 200};
+  \draw[msg] (0,-4.55) -- node[lbl]{devuelve el ETH del swap de afuera (recién ahora)} (11.6,-4.55);
+  \draw[msg] (11.6,-5.25) -- node[lbl]{\texttt{returnAmount} = 100} (6.2,-5.25);
+  \node[note, anchor=west] at (6.55,-5.95) {(3) \texttt{supply} = 200 (lee después)\\shares = 200 $\times$ 100 / 100 = \textbf{200}};
+  \draw[msg] (0,-6.9) -- node[lbl]{\texttt{exit()}: 300 de 400 shares $\to$ 225 ETH} (6.2,-6.9);
+\end{tikzpicture}

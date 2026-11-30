@@ -22,6 +22,7 @@ contract Router is IRouter {
         returnAmount = address(this).balance - balanceBefore; // (2) lo que devolvió el ejecutor
         (bool ok,) = msg.sender.call{value: returnAmount}(""); // (3) al vault
         if (!ok) revert TransferFailed();
+        return returnAmount;
     }
 
     /// Recibe el resultado del swap que le manda el ejecutor.

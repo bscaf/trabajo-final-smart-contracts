@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {LibertifyVault} from "../../src/LibertifyVault.sol";
+import {IVault} from "../utils/IVault.sol";
 
-/// El atacante se pone a sí mismo como ejecutor del swap. Como en el PoC real, no define
-/// `callBytes`: la llamada del router cae en `fallback()`. Desde ahí vuelve a entrar a
+/// El atacante se pone a sí mismo como ejecutor del swap. Como en el PoC real, no hace falta
+/// definir `callBytes`: la llamada del router cae en `fallback()`. Desde ahí vuelve a entrar a
 /// `deposit` ANTES de devolver el resultado del swap de afuera.
 contract MaliciousExecutor {
-    LibertifyVault public immutable vault;
+    IVault public immutable vault; // el vulnerable o el fixed, da igual: misma ABI
     uint256 private innerAmount;
     bool private reentered; // vuelve a entrar una sola vez (en el PoC real: `nonce % 2`)
 
-    constructor(LibertifyVault _vault) payable {
+    constructor(IVault _vault) payable {
         vault = _vault;
     }
 

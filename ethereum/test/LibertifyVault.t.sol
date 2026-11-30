@@ -1,67 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Test} from "forge-std/Test.sol";
+import {IVault} from "./utils/IVault.sol";
+import {VaultTest} from "./utils/VaultTest.sol";
 import {LibertifyVault} from "../src/LibertifyVault.sol";
-import {Router, HonestExecutor} from "./mocks/Router.sol";
+import {Router} from "./mocks/Router.sol";
 import {MaliciousExecutor} from "./attackers/MaliciousExecutor.sol";
 
-/// Tests minimalistas y pavos, sin atacante: depositar y salir.
-contract LibertifyVaultTest is Test {
-    LibertifyVault vault;
-    Router router;
-    HonestExecutor honest;
-
-    address alice = makeAddr("alice");
-    address bob = makeAddr("bob");
-
-    function setUp() public {
-        router = new Router();
-        vault = new LibertifyVault(router);
-        honest = new HonestExecutor();
-        vm.deal(alice, 100 ether);
-        vm.deal(bob, 100 ether);
-    }
-
-    function test_FirstDepositGetsOneSharePerWei() public {
-        vm.prank(alice);
-        uint256 shares = vault.deposit{value: 100 ether}(address(honest));
-
-        assertEq(shares, 100 ether);
-        assertEq(vault.totalSupply(), 100 ether);
-        assertEq(address(vault).balance, 100 ether);
-    }
-
-    function test_SecondDepositGetsProportionalShares() public {
-        vm.prank(alice);
-        vault.deposit{value: 100 ether}(address(honest));
-        vm.prank(bob);
-        uint256 shares = vault.deposit{value: 50 ether}(address(honest));
-
-        // Bob agrega el 50 % de lo que había: recibe el 50 % de las shares que había.
-        assertEq(shares, 50 ether);
-    }
-
-    function test_ExitReturnsDeposits() public {
-        vm.prank(alice);
-        vault.deposit{value: 100 ether}(address(honest));
-        vm.prank(bob);
-        vault.deposit{value: 50 ether}(address(honest));
-
-        vm.prank(bob);
-        assertEq(vault.exit(), 50 ether);
-        vm.prank(alice);
-        assertEq(vault.exit(), 100 ether);
-
-        assertEq(alice.balance, 100 ether);
-        assertEq(bob.balance, 100 ether);
-        assertEq(address(vault).balance, 0);
-    }
-
-    function test_RevertsWithoutValue() public {
-        vm.prank(alice);
-        vm.expectRevert(LibertifyVault.ZeroDeposit.selector);
-        vault.deposit(address(honest));
+/// El vault vulnerable: el PoC.
+contract LibertifyVaultTest is VaultTest {
+    function deployVault(Router _router) internal override returns (IVault) {
+        return IVault(address(new LibertifyVault(_router)));
     }
 
     // ---------------------------------------------------------------------------------------
@@ -86,5 +35,24 @@ contract LibertifyVaultTest is Test {
         uint256 recovered = vault.exit();
         assertEq(recovered, 75 ether, "Alice pierde 25 ETH");
         assertEq(address(vault).balance, 0);
+    }
+
+    /// Lo mismo con montos al azar: no es que 100/100 sea un caso afortunado. Con cualquier
+    /// depósito de afuera y de adentro, el atacante se lleva más de lo que puso, y lo que gana
+    /// lo pierde Alice. (Las cotas evitan montos de unos pocos wei, donde el redondeo de la
+    /// división se come la ganancia.)
+    function testFuzz_Exploit_AlwaysProfits(uint256 outerAmount, uint256 innerAmount) public {
+        outerAmount = bound(outerAmount, 0.01 ether, 1_000 ether);
+        innerAmount = bound(innerAmount, 0.01 ether, 1_000 ether);
+
+        vm.prank(alice);
+        vault.deposit{value: 100 ether}(address(honest));
+
+        MaliciousExecutor attacker = new MaliciousExecutor{value: outerAmount + innerAmount}(vault);
+        attacker.attack(outerAmount, innerAmount);
+
+        assertGt(address(attacker).balance, outerAmount + innerAmount, "el atacante gana");
+        vm.prank(alice);
+        assertLt(vault.exit(), 100 ether, "Alice pierde");
     }
 }

@@ -1,27 +1,15 @@
-$ forge test --match-path test/LibertifyVaultFixed.t.sol -vvvv
+$ forge test --match-path test/LibertifyVaultFixed.t.sol --match-test test_Exploit -vvvv
 
 No files changed, compilation skipped
 
 Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] test_Exploit_FailsAgainstFix() (gas: 1311831)
+[PASS] test_Exploit_FailsAgainstFix() (gas: 468213)
 Traces:
-  [1351631] LibertifyVaultFixedTest::test_Exploit_FailsAgainstFix()
-    ├─ [180224] → new Router@0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f
-    │   └─ ← [Return] 900 bytes of code
-    ├─ [459947] → new LibertifyVaultFixed@0x2e234DAe75C793f67A35089C9d99245E1C58470b
-    │   └─ ← [Return] 2295 bytes of code
-    ├─ [117563] → new HonestExecutor@0xF62849F9A0B5Bf2913b396098F7c7019b51A820a
-    │   └─ ← [Return] 587 bytes of code
-    ├─ [0] VM::addr(<pk>) [staticcall]
-    │   └─ ← [Return] alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6]
-    ├─ [0] VM::label(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6], "alice")
-    │   └─ ← [Return]
-    ├─ [0] VM::deal(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6], 100000000000000000000 [1e20])
-    │   └─ ← [Return]
+  [508013] LibertifyVaultFixedTest::test_Exploit_FailsAgainstFix()
     ├─ [0] VM::prank(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6])
     │   └─ ← [Return]
-    ├─ [76713] LibertifyVaultFixed::deposit{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
-    │   ├─ [23350] Router::swap{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
+    ├─ [81713] LibertifyVaultFixed::deposit{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
+    │   ├─ [25850] Router::swap{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
     │   │   ├─ [7796] HonestExecutor::callBytes{value: 100000000000000000000}(LibertifyVaultFixed: [0x2e234DAe75C793f67A35089C9d99245E1C58470b], 0x)
     │   │   │   ├─ [55] Router::receive{value: 100000000000000000000}()
     │   │   │   │   └─ ← [Stop]
@@ -52,6 +40,6 @@ Traces:
     │   └─ ← [Return] 100000000000000000000 [1e20]
     └─ ← [Stop]
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 992.92µs (409.13µs CPU time)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.19ms (283.23µs CPU time)
 
-Ran 1 test suite in 12.18ms (992.92µs CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+Ran 1 test suite in 15.87ms (1.19ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
