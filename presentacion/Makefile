@@ -1,10 +1,10 @@
 # Compila la presentación. Se corre en el host (latexmk/pdflatex no están en la imagen del curso).
 #
-#   make          compila y deja informe.pdf al lado del .tex
+#   make          compila y deja presentacion.pdf al lado del .tex
 #   make watch    recompila cada vez que se guarda el .tex
 #   make pages    cuántas páginas tiene
 #   make clean    borra los archivos auxiliares (build/)
-#   make distclean  además borra informe.pdf
+#   make distclean  además borra presentacion.pdf
 #
 # Los auxiliares (.aux, .log, .fls, ...) van a build/, que está en .gitignore.
 

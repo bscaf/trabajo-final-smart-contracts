@@ -18,6 +18,13 @@ run poc-vulnerable.txt     forge test --match-path test/LibertifyVault.t.sol --m
 run poc-fixed.txt          forge test --match-path test/LibertifyVaultFixed.t.sol --match-test test_Exploit -vvvv
 run slither-vulnerable.txt slither src/LibertifyVault.sol
 run slither-fixed.txt      slither src/LibertifyVaultFixed.sol
+# El fix alternativo sin lock (no es el elegido): para la discusión de Slither del informe.
+run slither-reordered.txt  slither src/LibertifyVaultReordered.sol
+# Severidad (Impact) de cada detector: la salida de arriba no la imprime.
+# (Con un pipe, `run` no puede mostrar el comando con sus comillas: se escribe a mano.)
+DETECTORS='Check|reentrancy|incorrect-equality|low-level-calls'
+{ echo "\$ slither --list-detectors | grep -E '$DETECTORS'"; echo; slither --list-detectors 2>&1 | grep -E "$DETECTORS"; } > outputs/slither-detectors.txt
+echo "-> outputs/slither-detectors.txt"
 run gas-report.txt         forge test --gas-report
 # Warnings del compilador sobre transient storage (código 2394). Foundry lo ignora por
 # defecto; --ignored-error-codes reemplaza esa lista (dejamos solo 1878, licencia) para

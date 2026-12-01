@@ -37,10 +37,9 @@ contract LibertifyVaultTest is VaultTest {
         assertEq(address(vault).balance, 0);
     }
 
-    /// Lo mismo con montos al azar: no es que 100/100 sea un caso afortunado. Con cualquier
+    /// Lo mismo con montos al azar. Con cualquier
     /// depósito de afuera y de adentro, el atacante se lleva más de lo que puso, y lo que gana
-    /// lo pierde Alice. (Las cotas evitan montos de unos pocos wei, donde el redondeo de la
-    /// división se come la ganancia.)
+    /// lo pierde Alice.
     function testFuzz_Exploit_AlwaysProfits(uint256 outerAmount, uint256 innerAmount) public {
         outerAmount = bound(outerAmount, 0.01 ether, 1_000 ether);
         innerAmount = bound(innerAmount, 0.01 ether, 1_000 ether);

@@ -27,6 +27,8 @@ pub fn oracle_price(
 ) -> Int {
   let is_oracle =
     fn(i: Input) {
+      // El chequeo de dirección viene del vulnerable y es redundante: quien tuviera el NFT
+      // podría ponerlo en esta dirección con el datum que quiera. Lo que autentica es el NFT.
       let at_oracle_address =
         i.output.address.payment_credential == Script(oracle)
       let has_nft =

@@ -1,0 +1,11 @@
+$ slither --list-detectors | grep -E 'Check|reentrancy|incorrect-equality|low-level-calls'
+
+| Num | Check                         | What it Detects                                                                                                 | Impact        | Confidence |
+| 25  | reentrancy-balance            | Reentrancy vulnerabilities leading to outdated balance checks                                                   | High          | Medium     |
+| 26  | reentrancy-eth                | Reentrancy vulnerabilities (theft of ethers)                                                                    | High          | Medium     |
+| 35  | incorrect-equality            | Dangerous strict equalities                                                                                     | Medium        | High       |
+| 52  | reentrancy-no-eth             | Reentrancy vulnerabilities (no theft of ethers)                                                                 | Medium        | Medium     |
+| 72  | reentrancy-benign             | Benign reentrancy vulnerabilities                                                                               | Low           | Medium     |
+| 73  | reentrancy-events             | Reentrancy vulnerabilities leading to out-of-order Events                                                       | Low           | Medium     |
+| 84  | low-level-calls               | Low level calls                                                                                                 | Informational | High       |
+| 95  | reentrancy-unlimited-gas      | Reentrancy vulnerabilities through send and transfer                                                            | Informational | Medium     |

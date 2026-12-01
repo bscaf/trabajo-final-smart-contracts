@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {IRouter} from "../../src/LibertifyVault.sol";
+import {IRouter} from "../../src/IRouter.sol";
 
 /// Lo que el router le pide al ejecutor. Misma firma que `IAggregationExecutor.callBytes` de 1inch V4.
 interface IExecutor {

@@ -1,0 +1,37 @@
+$ slither src/LibertifyVaultReordered.sol
+
+Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest priority). Use --compile-force-framework to override.
+'forge clean' running (wd: /curso/ethereum)
+'forge config --json' running
+'forge build --build-info --deny never src/LibertifyVaultReordered.sol' running (wd: /curso/ethereum)
+INFO:Detectors:
+Detector: reentrancy-eth
+Reentrancy in LibertifyVaultReordered.deposit(address) (src/LibertifyVaultReordered.sol#31-43):
+	External calls:
+	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVaultReordered.sol#37)
+	State variables written after the call(s):
+	- totalSupply += shares (src/LibertifyVaultReordered.sol#41)
+	LibertifyVaultReordered.totalSupply (src/LibertifyVaultReordered.sol#21) can be used in cross function reentrancies:
+	- LibertifyVaultReordered.deposit(address) (src/LibertifyVaultReordered.sol#31-43)
+	- LibertifyVaultReordered.exit() (src/LibertifyVaultReordered.sol#46-55)
+	- LibertifyVaultReordered.totalSupply (src/LibertifyVaultReordered.sol#21)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-1
+INFO:Detectors:
+Detector: incorrect-equality
+LibertifyVaultReordered.deposit(address) (src/LibertifyVaultReordered.sol#31-43) uses a dangerous strict equality:
+	- (supply == 0) (src/LibertifyVaultReordered.sol#39)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+INFO:Detectors:
+Detector: reentrancy-benign
+Reentrancy in LibertifyVaultReordered.deposit(address) (src/LibertifyVaultReordered.sol#31-43):
+	External calls:
+	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVaultReordered.sol#37)
+	State variables written after the call(s):
+	- balanceOf[msg.sender] += shares (src/LibertifyVaultReordered.sol#42)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
+INFO:Detectors:
+Detector: low-level-calls
+Low level call in LibertifyVaultReordered.exit() (src/LibertifyVaultReordered.sol#46-55):
+	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVaultReordered.sol#53)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
+INFO:Slither:src/LibertifyVaultReordered.sol analyzed (2 contracts with 102 detectors), 4 result(s) found

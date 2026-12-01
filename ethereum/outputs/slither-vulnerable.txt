@@ -6,21 +6,21 @@ Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest p
 'forge build --build-info --deny never src/LibertifyVault.sol' running (wd: /curso/ethereum)
 INFO:Detectors:
 Detector: incorrect-equality
-LibertifyVault.deposit(address) (src/LibertifyVault.sol#46-59) uses a dangerous strict equality:
-	- (supply == 0) (src/LibertifyVault.sol#55)
+LibertifyVault.deposit(address) (src/LibertifyVault.sol#37-50) uses a dangerous strict equality:
+	- (supply == 0) (src/LibertifyVault.sol#46)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
 INFO:Detectors:
 Detector: reentrancy-benign
-Reentrancy in LibertifyVault.deposit(address) (src/LibertifyVault.sol#46-59):
+Reentrancy in LibertifyVault.deposit(address) (src/LibertifyVault.sol#37-50):
 	External calls:
-	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVault.sol#52)
+	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVault.sol#43)
 	State variables written after the call(s):
-	- balanceOf[msg.sender] += shares (src/LibertifyVault.sol#58)
-	- totalSupply = supply + shares (src/LibertifyVault.sol#57)
+	- balanceOf[msg.sender] += shares (src/LibertifyVault.sol#49)
+	- totalSupply = supply + shares (src/LibertifyVault.sol#48)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
 INFO:Detectors:
 Detector: low-level-calls
-Low level call in LibertifyVault.exit() (src/LibertifyVault.sol#62-71):
-	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVault.sol#69)
+Low level call in LibertifyVault.exit() (src/LibertifyVault.sol#53-62):
+	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVault.sol#60)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
 INFO:Slither:src/LibertifyVault.sol analyzed (2 contracts with 102 detectors), 3 result(s) found

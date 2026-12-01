@@ -1,16 +1,22 @@
 $ forge test -vv
 
-No files changed, compilation skipped
+Compiling 1 files with Solc 0.8.26
+Solc 0.8.26 finished in 1.31s
+Compiler run successful!
 
-Ran 3 tests for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] testFuzz_Exploit_AlwaysReverts(uint256,uint256) (runs: 256, μ: 475653, ~: 476294)
-[PASS] test_Exploit_FailsAgainstFix() (gas: 468213)
-[PASS] test_TwoDepositsInSameTxWork() (gas: 346716)
-Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 17.88ms (17.67ms CPU time)
+Ran 2 tests for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
+[PASS] test_Exploit_FailsAgainstFix() (gas: 467932)
+[PASS] test_TwoDepositsInSameTxWork() (gas: 346649)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 1.99ms (960.52µs CPU time)
+
+Ran 2 tests for test/LibertifyVaultReordered.t.sol:LibertifyVaultReorderedTest
+[PASS] testFuzz_Exploit_NeverProfits(uint256,uint256) (runs: 256, μ: 530565, ~: 530982)
+[PASS] test_Exploit_DoesNotProfit() (gas: 527586)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 36.20ms (35.72ms CPU time)
 
 Ran 2 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
-[PASS] testFuzz_Exploit_AlwaysProfits(uint256,uint256) (runs: 256, μ: 530463, ~: 531093)
+[PASS] testFuzz_Exploit_AlwaysProfits(uint256,uint256) (runs: 256, μ: 530193, ~: 530613)
 [PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 527542)
-Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 20.97ms (20.50ms CPU time)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 39.74ms (38.98ms CPU time)
 
-Ran 2 test suites in 21.78ms (38.86ms CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)
+Ran 3 test suites in 41.43ms (77.93ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)

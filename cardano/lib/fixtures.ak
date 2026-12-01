@@ -1,8 +1,6 @@
 // fixtures.ak: helpers de test compartidos por sale_vulnerable y sale_fixed.
 //
-// Están acá y no en cada validator para que los dos archivos usen EXACTAMENTE los
-// mismos UTxOs y las mismas tx, y para que el diff entre ellos muestre solo el fix.
-// Los validators no usan nada de este módulo: solo sus tests.
+// Están acá y no en cada validator para que los dos archivos no repitan todo el setup innecesariamente
 
 use aiken/fuzz
 use cardano/address
@@ -14,7 +12,7 @@ use types.{Price, Sale, oracle_nft_name, token_name, token_policy}
 
 // Todo esto arbitrario: en la cadena serían hashes de 28 bytes (o de 32, los de tx).
 
-/// Hash del script del oráculo (el parámetro `oracle` de las ventas).
+/// Hash del script del oráculo.
 pub const oracle_hash: ByteArray = #"0a0a"
 
 pub const sale_hash: ByteArray = #"5e11"
@@ -34,7 +32,7 @@ pub const nft_policy: PolicyId = #"0f0f"
 /// Una policy cualquiera del atacante, que acuña su propio "ORACLE".
 pub const attacker_policy: PolicyId = #"bad0"
 
-/// Cantidad de tokens q se vende.
+/// Cantidad de tokens que se vende.
 pub const quantity: Int = 100
 
 /// El precio "honesto" del oráculo por token. En lovelaces.
@@ -119,13 +117,27 @@ pub fn payment(to: ByteArray, lovelace: Int) -> Output {
   }
 }
 
-/// La tx de compra: gasta la venta, lee `refs` y le paga `amount` al vendedor.
+/// Lo que recibe el comprador: los 100 TKN de la venta (con su min-ADA).
+pub fn tokens_to_buyer() -> Output {
+  Output {
+    address: address.from_verification_key(buyer),
+    value: assets.from_lovelace(min_ada)
+      |> assets.add(token_policy, token_name, quantity),
+    datum: NoDatum,
+    reference_script: None,
+  }
+}
+
+/// La tx de compra: gasta la venta, lee `refs`, le paga `amount` al vendedor y le manda
+/// los tokens al comprador. Solo tiene lo que mira el validator (o lo que hace falta
+/// para que el ejemplo tenga sentido): faltan el input con el que el comprador paga y
+/// el fee, así que en ADA no está balanceada.
 pub fn buy_tx(refs: List<Input>, amount: Int) -> Transaction {
   Transaction {
     ..transaction.placeholder,
     inputs: [sale_input()],
     reference_inputs: refs,
-    outputs: [payment(seller, amount), payment(buyer, min_ada)],
+    outputs: [payment(seller, amount), tokens_to_buyer()],
     extra_signatories: [buyer],
   }
 }

@@ -1,9 +1,9 @@
-// sale_vulnerable.ak: venta de tokens a precio de oráculo, VULNERABLE.
+// sale_vulnerable.ak: venta de tokens con precio dependiente del oráculo.
 //
-// Para encontrar el precio, el validator acepta cualquier reference input que
-// esté en la dirección del oráculo. Pero mandar un UTxO a una dirección de script no
-// ejecuta ese script, así que cualquiera puede crear ahí un UTxO con el datum que quiera.
-// Y quien elige los reference inputs es quien arma la tx.
+// Para encontrar el precio, el validator acepta como oráculo válido cualquier reference input que
+// esté en la dirección del script del oráculo. Como en Cardano no hay mecanismo que lo impida,
+// cualquiera puede crear ahí un UTxO con el datum que quiera.
+// Y como tenemos que quien elige los reference inputs es quien arma la tx, es vulnerable.
 //
 // Asumimos que la tx gasta un solo UTxO de la venta (para evitar consideraciones por
 // double satisfaction).

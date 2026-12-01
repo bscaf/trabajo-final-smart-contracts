@@ -41,8 +41,8 @@
 
 \title{Explicá una vulnerabilidad}
 \subtitle{E6 Reentrancy (Libertify) \quad·\quad C1 Missing UTxO authentication}
-\author{% TODO: integrantes
-}
+\author{Benjamín Scaffidi \and % TODO: segundo integrante
+[Segundo integrante]}
 \date{Intro a la Programación y Análisis de Smart Contracts · DC UBA · 2026}
 
 \begin{document}
@@ -149,11 +149,13 @@ assertEq(vault.exit(), 75 ether);                 // Alice recupera 75 de 100
   \end{center}
   \begin{itemize}
     \item Marca el lugar correcto pero lo llama \emph{benigno}.
-    \item \texttt{reentrancy-no-eth} busca una \textbf{variable de estado} leída antes y escrita después:
+    \item \texttt{reentrancy-eth} (High) busca una \textbf{variable de estado} leída antes y escrita después:
       \texttt{nav} sale de \texttt{address(this).balance}, que no lo es.
     \item Después del fix sigue igual: no reconoce el lock.
+    \item Al revés: si leemos \texttt{supply} \emph{antes} del swap (no explotable), dispara
+      \texttt{reentrancy-eth}. Ve el orden, no la consistencia.
   \end{itemize}
-  \demo{\$ slither src/LibertifyVault.sol}
+  \demo{\$ slither src/LibertifyVault.sol \\ \$ slither src/LibertifyVaultReordered.sol}
 \end{frame}
 
 \begin{frame}{¿Y en Cardano?}
@@ -240,11 +242,12 @@ at_oracle_address && has_nft
   \emph{Para todo precio falso menor al real y todo sello (nada, o un \texttt{"ORACLE"} de otra policy),
   un UTxO plantado delante del real no fija el precio.}
   \begin{center}\small
-  \begin{tabular}{lll}
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{6.4cm}l}
     \toprule
     & \texttt{-{}-seed=42} & ¿Verifica el origen? \\
     \midrule
-    Vulnerable & \texttt{FAIL [after 1 test]}, contraej.\ \texttt{(0, None)} & No \\
+    Vuln.\ (con \texttt{fail}, repo) & \texttt{PASS [after 100 tests]}: los 100 aprueban el ataque & No \\
+    Vuln.\ (sin \texttt{fail}) & \texttt{FAIL [after 1 test]}, contraej.\ \texttt{(0, None)} & No \\
     Fixed & \texttt{PASS [after 100 tests]} & Sí (NFT) \\
     \bottomrule
   \end{tabular}
@@ -254,7 +257,7 @@ at_oracle_address && has_nft
     \item Lo encuentra al primer intento \textbf{porque la propiedad codifica la especificación}.
       El fuzzer encuentra el contraejemplo, no la pregunta.
   \end{itemize}
-  \demo{\$ aiken check -m prop\_ -{}-seed=42}
+  \demo{\$ aiken check -m prop\_ -{}-seed=42 \\ \$ bash outputs/counterexample.sh \quad\textrm{\# copia sin \texttt{fail}}}
 \end{frame}
 
 \begin{frame}{¿Y en Ethereum?}

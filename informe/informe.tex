@@ -47,8 +47,8 @@
 % (ojo: si el archivo cambia, revisar las líneas).
 
 \title{Explicá una vulnerabilidad: E6 Reentrancy y C1 Missing UTxO authentication}
-\author{% TODO: integrantes
-}
+\author{Benjamín Scaffidi \and % TODO: segundo integrante
+[Segundo integrante]}
 \date{Intro a la Programación y Análisis de Smart Contracts, DC UBA, 2\textsuperscript{o} cuatrimestre 2026}
 
 \begin{document}
@@ -75,19 +75,18 @@ cualquier función pública del que llamó. Por defecto no hay nada que lo impid
 un contrato vive en su propio storage y persiste entre esas llamadas: si la reentrada ocurre cuando
 el contrato ya leyó una parte de su estado pero todavía no terminó de actualizarlo, el código que
 re-entra ve (y modifica) un estado a medio actualizar. Por eso, llamar a código que no controlamos
-sin una protección (ordenar el código con CEI, o un reentrancy guard) abre la puerta a la
-vulnerabilidad.
+sin una protección (ordenar el código con CEI, o un reentrancy guard) puede llevar a una vulnerabilidad.
 
 \subsection{Ejemplo mínimo}
 \paragraph{El caso real.} Nos basamos en la explicación de \emph{Mastering
-Ethereum}~\cite{mastering-eth} y, sobre todo, en el análisis y el PoC de
+Ethereum}~\cite{mastering-eth} y, en el análisis y el PoC de
 evm-hack-registry~\cite{libertify-poc}, que incluyen el código verificado del contrato.
-\texttt{LibertiVault} era un vault de Libertify en Polygon: algo parecido a un fondo común de
-inversión. Los usuarios depositaban WETH y recibían \emph{shares}, un token del propio vault que
+\texttt{LibertiVault} era  algo parecido a un fondo común de
+inversión. Los usuarios depositaban WETH o un stablecoin (USDT) y recibían \emph{shares}, un token del vault que
 representa su parte del fondo. Con \texttt{exit()} quemaban sus shares y cobraban su proporción de
 lo que había en el vault. El vault mantenía una proporción fija entre dos activos (WETH y USDT),
-así que al recibir un depósito cambiaba una parte del WETH por USDT. Para ese cambio usaba el
-router de 1inch V4 para delegar la conversión y hacer buen uso de exchanges.
+así que al recibir un depósito cambiaba una parte del WETH por USDT. Ese cambio lo delegaba a un router
+, un contrato que arma un swap a través de distintos exchanges.
 
 Un depósito seguía estos pasos:
 \begin{enumerate}
@@ -99,33 +98,27 @@ Un depósito seguía estos pasos:
   \texttt{supply * valor depositado / nav}.
   \item Acuñaba esas shares.
 \end{enumerate}
-La pieza clave es cómo hace 1inch un swap: el router no mueve los tokens por sí mismo, sino que llama
+El problema era cómo hacía el router un swap: entre su propio procesamiento,  llama
 a un contrato \emph{executor} (\texttt{caller.callBytes(...)}), cuya dirección viene en el
 calldata. 
 
-Que el router tuviera una dirección fija no alcanzaba: el router era confiable, pero el código al
-que llamaba lo elegía el usuario.
-
 El 11 de julio de 2023, el atacante desplegó un contrato y lo puso como executor de su propio
 depósito. Cuando el router lo llamó para hacer el swap, ese contrato volvió a llamar a
-\texttt{deposit} (en el PoC, desde su \texttt{fallback}). El depósito de adentro corrió completo y
-acuñó sus shares, así que \texttt{totalSupply} creció. Cuando el depósito de afuera retomó en el
+\texttt{deposit}. El depósito nesteado ejecutó y
+acuñó sus shares haciendo que \texttt{totalSupply} aumente. Cuando el depósito de afuera retomó en el
 paso~3, leyó esa supply ya inflada, pero la dividió por la \texttt{nav} que había calculado en el
-paso~1, antes de que entrara el segundo depósito. Usó dos datos del estado tomados en momentos
-distintos.
+paso~1, antes de que entrara el segundo depósito, por lo que la proporción no reflejaba la realidad.
 
 \paragraph{Nuestro modelo.} Para reproducir el bug alcanza con dos cosas del original: una
 llamada externa entre la lectura de \texttt{nav} y la de \texttt{totalSupply}, y que esa llamada
 termine en código que elige el usuario. Conservamos eso y sacamos todo lo demás
 (Figura~\ref{fig:e6-flujo}). \path{ethereum/src/LibertifyVault.sol} recibe ETH, toma
 \texttt{nav} como su saldo antes del depósito, pasa todo el depósito por el swap y calcula las
-shares con la misma fórmula. El router (\path{test/mocks/Router.sol}) imita al de 1inch V4:
+shares con la misma fórmula. El router (\path{test/mocks/Router.sol}):
 recibe el ETH, se lo da al executor que eligió el usuario llamando a \texttt{callBytes}, mide
-cuánto le devolvió y se lo manda al vault como resultado del swap. Para los usuarios normales hay un
-executor honesto que hace un swap 1:1, es decir, devuelve lo mismo que recibe / no tiene. El atacante
-(\path{test/attackers/MaliciousExecutor.sol}) es un executor que, como en el PoC, no define
-\texttt{callBytes}: la llamada cae en su \texttt{fallback}, que vuelve a entrar a
-\texttt{deposit}. 
+cuánto le devolvió y se lo manda al vault como resultado del swap. El atacante
+(\path{test/attackers/MaliciousExecutor.sol}) es un executor que vuelve a entrar a
+\texttt{deposit} mediante fallback.
 
 
 Las tres líneas que importan de \texttt{deposit} son:
@@ -134,8 +127,8 @@ uint256 nav = address(this).balance - msg.value;                 // (1) foto ANT
 uint256 returnAmount = router.swap{value: msg.value}(executor);  // (2) llamada externa
 uint256 supply = totalSupply;                                    // (3) se lee DESPUÉS
 \end{lstlisting}
-Las shares dependen de \texttt{returnAmount}, que solo existe después de la llamada. Por eso el
-cálculo no puede hacerse antes del swap, y eso lo retomamos en el fix.
+Las shares dependen de \texttt{returnAmount}, que solo existe después de la llamada. Por eso eso no pudimos cambiar el estado ompletamente
+ antes del swap, y por lo que decidimos no implementar CEI totalmente.
 
 \begin{figure}[ht]
 \centering
@@ -161,13 +154,10 @@ function test_Exploit_ReentrancyMintsExtraShares() public {
     assertEq(vault.exit(), 75 ether, "Alice pierde 25 ETH");
 }
 \end{lstlisting}
-Alice deposita 100 con un executor honesto, que devuelve lo mismo que recibe. El atacante
+Alice deposita 100 con un executor honesto. El atacante
 (\path{test/attackers/MaliciousExecutor.sol}) deposita 100 poniéndose a sí mismo como executor.
-Como en el PoC real, no define \texttt{callBytes}, así que la llamada del router cae en su
-\texttt{fallback}, que hace el depósito de adentro y \emph{después} devuelve el ETH del swap de
-afuera. Al terminar, \texttt{attack} llama a \texttt{exit}. El test afirma que el atacante, que
-puso 200, termina con 225, y que Alice recupera 75 de sus 100: los 25 que faltan los ganó el
-atacante.
+La llamada del router cae en su \texttt{fallback}, que hace el depósito de adentro y \emph{después} devuelve el ETH del swap de
+afuera.
 
 \subsection{Fix y su costo}
 \texttt{LibertifyVaultFixed.sol} agrega un lock: el modificador \texttt{nonReentrant} en
@@ -175,15 +165,16 @@ atacante.
 marcado revierte con \texttt{ReentrantCall}; al salir lo libera. El depósito de adentro revierte,
 y como el revert sube por toda la cadena de llamadas, el ataque entero se deshace. El test dado
 vuelta (\texttt{test\_Exploit\_FailsAgainstFix}, \texttt{poc-fixed.txt}) espera ese revert y
-verifica que el atacante sigue con sus 200 y que Alice recupera sus 100. Otro test
+verifica que después Alice recupera sus 100. Otro test
 deposita dos veces seguidas en la misma transacción, para verificar que el lock se libera y no
 prohíbe ese uso.
 
 No aplicamos \emph{checks-effects-interactions}: el efecto (acuñar las shares) depende de
 \texttt{returnAmount}, que solo se conoce después de la llamada al router, y en el original pasa lo
-mismo~\cite{mastering-eth}. Lo que sí puede ir antes son las \emph{lecturas}. Como el bug es
-combinar una foto de antes con una de después, leer \texttt{supply} junto con \texttt{nav} cierra
-este ataque (lo probamos fuera del repo: el atacante sale con lo mismo que puso):
+mismo~\cite{mastering-eth}. Lo que sí podría haber ido antes son las lecturas. Como el bug es
+la lectura inconsistente , leer \texttt{supply} junto con \texttt{nav} lo soluciona.
+Esa versión, \path{src/LibertifyVaultReordered.sol}, y su
+test (\texttt{test\_Exploit\_DoesNotProfit}, más uno de fuzz) muestran cómo el exploit no ocurre:
 \begin{lstlisting}[language=Solidity]
 uint256 nav = address(this).balance - msg.value;                 // (1) foto ANTES
 uint256 supply = totalSupply;                                    // (3) ahora también ANTES
@@ -191,17 +182,18 @@ uint256 returnAmount = router.swap{value: msg.value}(executor);  // (2) llamada 
 shares = supply * returnAmount / nav;
 totalSupply += shares;   // += (como _mint en el original): "= supply + shares" pisaría al de adentro
 \end{lstlisting}
-Igual elegimos el lock: esa foto solo es correcta si todo lo que pasa durante el swap ocurre a
-precio justo, mientras que el lock directamente no deja entrar, y además protege \texttt{exit}.
+
+Igual elegimos el lock: El lock directamente no deja entrar. Lo ponemos también en
+\texttt{exit} como defensa preventiva, y nos pareció interesante hacer uso de transient storage. 
+
 
 Para implementar el reentrancy guard usamos \emph{transient storage}. Como Solidity 0.8.26 (el de
 la imagen) todavía no tiene variables \texttt{transient}, lo usamos con \texttt{tload}/\texttt{tstore}
 en assembly, basándonos en \texttt{ReentrancyGuardTransient} de OpenZeppelin v5.4.0~\cite{oz-guard}, con
 el mismo slot.
 
-Algo a considerar es que el uso de assembly puede llevar a nuevas vulnerabilidades: el compilador no chequea el slot ni los tipos, y un error ahí (un slot repetido, un lock
-que no se libera) no se detecta. El compilador lo advierte. Foundry oculta este warning por defecto;
-para verlo hay que pasarle una lista de códigos ignorados que no lo incluya:
+Algo a considerar es que el uso de assembly puede llevar a nuevas vulnerabilidades. Un error ahí (un slot repetido, un lock
+que no se libera) no se detecta. Hasta hay un warning mencionándolo:
 \begin{lstlisting}
 $ forge build --force --ignored-error-codes 1878
 Warning (2394): Transient storage as defined by EIP-1153 can break the composability of smart contracts: Since transient storage is cleared only at the end of the transaction and not at the end of the outermost call frame to the contract within a transaction, your contract may unintentionally misbehave when invoked multiple times in a complex transaction. To avoid this, be sure to clear all transient storage at the end of any call to your contract. The use of transient storage for reentrancy guards that are cleared at the end of the call is safe.
@@ -212,7 +204,9 @@ Warning (2394): Transient storage as defined by EIP-1153 can break the composabi
 La última oración es la que nos importa: un guard que se libera al final de la llamada, como el
 nuestro, es seguro.
 
-El costo, medido con \texttt{forge test -{}-gas-report} (\texttt{gas-report.txt}):
+Un lock en storage común (como el \texttt{ReentrancyGuard} clásico) también cerraría el bug, pero
+es más caro: escribir en storage cuesta bastante más que en transient storage. El fix también prohíbe usos: un
+executor no puede depositar ni retirar del vault durante el swap, aunque lo haga de buena fe. El costo, medido con \texttt{forge test -{}-gas-report} (\texttt{gas-report.txt}):
 
 \begin{center}
 \begin{tabular}{lrrr}
@@ -226,44 +220,43 @@ Diferencia & +345 & +276 & +70.991 \\
 \end{tabular}
 \end{center}
 
-Con un lock en storage común, la primera escritura de cada llamada costaría del orden de 20.000
-de gas (el refund al liberarlo devuelve una parte, con tope). El fix también prohíbe usos: un
-executor no puede depositar ni retirar del vault durante el swap, aunque lo haga de buena fe. Y
-hay algo que no cubre: las vistas. Durante el swap, el saldo del vault ya no incluye el depósito
-pero \texttt{totalSupply} no cambió, así que un protocolo externo que leyera ahí el valor de una
-share vería uno falso (\emph{read-only reentrancy}). Nuestro vault no expone ese precio.
 
 \subsection{¿Alguna herramienta la detecta?}
-Corrimos Slither~\cite{slither} sobre los dos contratos (\texttt{slither-vulnerable.txt},
-\texttt{slither-fixed.txt}):
+Corrimos Slither~\cite{slither} sobre los dos contratos y sobre la versión reordenada
+(\texttt{slither-vulnerable.txt}, \texttt{slither-fixed.txt}, \texttt{slither-reordered.txt}; la
+severidad sale de \texttt{slither-detectors.txt}):
 
 \begin{center}
-\begin{tabular}{llcc}
+\small
+\begin{tabular}{lllccc}
 \toprule
-Detector & Qué señala & Vulnerable & Fixed \\
+Detector & Severidad & Qué señala & Vuln. & Fixed & Reord. \\
 \midrule
-\texttt{reentrancy-benign} & estado escrito después del swap & sí & sí \\
-\texttt{incorrect-equality} & \texttt{supply == 0} & sí & sí \\
-\texttt{low-level-calls} & el \texttt{call} que paga en \texttt{exit} & sí & sí \\
+\texttt{reentrancy-eth} & High & leído antes, escrito después & no & no & sí \\
+\texttt{reentrancy-benign} & Low & estado escrito después del swap & sí & sí & sí \\
+\texttt{incorrect-equality} & Medium & \texttt{supply == 0} & sí & sí & sí \\
+\texttt{low-level-calls} & Informational & el \texttt{call} de \texttt{exit} & sí & sí & sí \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent \textbf{Detecta otra cosa.} El único hallazgo relacionado es \texttt{reentrancy-benign},
 de severidad baja: marca el lugar correcto (el estado se escribe después de la llamada), pero lo
-clasifica como benigno. El detector que lo trataría como un problema real,
-\texttt{reentrancy-no-eth}, busca una variable de estado que se lea \emph{antes} de la llamada y
-se escriba \emph{después}. En nuestro caso, \texttt{nav} se calcula a partir del saldo del contrato
+clasifica como benigno. El detector que lo trataría como un problema real es
+\texttt{reentrancy-eth} (porque la llamada al router manda ETH; si no, sería
+\texttt{reentrancy-no-eth}), que busca una variable de estado que se lea \emph{antes} de la
+llamada y se escriba \emph{después}. En nuestro caso, \texttt{nav} se calcula a partir del saldo del contrato
 (\texttt{address(this).balance}, que no es una variable de estado) y \texttt{totalSupply} se lee
 después. Después del fix, el mismo \texttt{reentrancy-benign}
 sigue ahí: ese detector no reconoce el lock. \texttt{incorrect-equality} y
-\texttt{low-level-calls} no tienen relación con el bug. Tenemos entonces que Slither muestra
-cierta información, pero o no refleja la severidad real, o es ruido que no aporta.
+\texttt{low-level-calls} no tienen relación con el bug.
 
-Lo que sí la detecta es un fuzz test de Foundry, y por la misma razón que la propiedad de C1:
-porque le decimos qué buscar. \texttt{testFuzz\_Exploit\_AlwaysProfits} repite el
-ataque con 256 pares de montos al azar y el atacante gana en todos; contra el fix,
-\texttt{testFuzz\_Exploit\_AlwaysReverts} revierte en todos (\texttt{forge-test.txt}).
+La versión reordenada muestra el problema al revés. Como ahora \texttt{totalSupply} se lee antes
+del swap y se escribe después, Slither le asigna \texttt{reentrancy-eth}, de severidad alta,
+aunque el ataque no rinde. El detector reconoce un patrón sintáctico (en qué orden se leen y se
+escriben las variables alrededor de la llamada), pero no puede saber si las lecturas forman una
+foto consistente, que es lo que decide si hay bug.
+
 
 \subsection{Análogo en Cardano}
 No existe, y el motivo no es que falte estado (en Cardano vive en los UTxOs), sino que no hay
@@ -284,13 +277,11 @@ a C1 que a E6.
 En Cardano el estado de una aplicación no vive dentro del contrato: está repartido en UTxOs,
 salidas de transacciones anteriores que llevan valor y un dato adjunto (el \emph{datum}). La
 vulnerabilidad aparece cuando un validator confía en el contenido de un UTxO sin verificar
-quién lo creó. Hay dos hechos que lo hacen explotable: cualquiera puede crear un UTxO en
+quién lo creó. Hay dos cosas que lo hacen explotable: cualquiera puede crear un UTxO en
 cualquier dirección y con el datum que quiera, y quien arma una transacción elige qué UTxOs
 incluye. El caso típico es un oráculo de precio: un contrato que toma el precio de ``el UTxO que
 está en la dirección del oráculo'' acepta igual uno que puso ahí el atacante con un precio
-inventado. La regla que lo resume es \emph{trust no UTxO}~\cite{trustnoutxo}. MLabs la describe
-con un ejemplo de oráculo~\cite{mlabs}, y \emph{Mastering Cardano} la incluye en su lista de
-vulnerabilidades comunes de Plutus~\cite{mastering-cardano}.
+inventado. La regla que lo resume es \emph{trust no UTxO}~\cite{trustnoutxo}. 
 
 \subsection{Por qué existe en EUTXO}
 Un validator se ejecuta en un solo momento: cuando una transacción intenta \emph{gastar} un UTxO
@@ -300,9 +291,11 @@ tampoco. El ledger tampoco valida el datum: lo escribe quien crea el UTxO, y el 
 validator (\texttt{expect price: Price = data}) solo verifica su forma, no su origen. El script
 controla quién \emph{saca} UTxOs de su dirección, no quién los \emph{pone}. Por eso estar en la
 dirección de un script no prueba haber pasado por sus reglas, y en el contexto que recibe el
-validator un UTxO legítimo y uno plantado se ven iguales. Una firma no resuelve esto: autentica
-a quien gasta, no el origen del UTxO. Autenticar el origen requiere algo que solo pudo producir
-la creación legítima, como un token acuñado por una policy que la controla.
+validator un UTxO legítimo y uno plantado se ven iguales. Exigir que la transacción la firme el
+operador tampoco lo resuelve: eso autentica a quien arma la transacción, no el origen del UTxO que
+se lee. Autenticar el origen requiere algo que solo pudo producir la creación legítima: un token
+acuñado por una policy que la controla (lo que hacemos acá), o una firma del operador sobre el
+propio dato, que el validator verifique.
 
 \subsection{Ejemplo mínimo}
 El ejemplo es una venta de tokens a precio de oráculo (Figura~\ref{fig:c1-flujo}), con cuatro
@@ -335,8 +328,9 @@ El problema está en el primer paso: el validator reconoce al oráculo por su di
 verifica quién creó el UTxO. El ataque tiene dos transacciones, en rojo en la figura. Primero, el
 atacante crea un UTxO en la dirección del oráculo con \texttt{Price \{ 1 \}}, y eso no ejecuta
 ningún script. Después arma la compra con ese UTxO como \emph{único} reference input. El
-validator lee el precio 1 y exige $100 \times 1 = 100$ lovelace. El atacante paga lo mínimo que
-acepta el ledger por output (2~ADA de min-ADA) y se lleva 100~TKN que al precio real (10~ADA por
+validator lee el precio 1 y exige $100 \times 1 = 100$ lovelace. El atacante le paga al vendedor
+2~ADA (lo que usamos en el test, que alcanza para el mínimo de ADA que el ledger exige en cada
+output) y se lleva 100~TKN que al precio real (10~ADA por
 token) valen 1.000~ADA. En el código, el chequeo de \texttt{oracle\_price}
 (\path{cardano/validators/sale_vulnerable.ak}) es:
 \begin{lstlisting}[language=Aiken]
@@ -361,7 +355,7 @@ test poc_planted_oracle_is_approved() {
 la dirección del oráculo, con precio 1, sin ningún token, y lo creó una transacción del atacante.
 Salvo por esa referencia, es igual al del operador (que en la cadena lleva el NFT, pero el
 vulnerable no lo mira). \texttt{buy\_tx([planted], min\_ada)} arma la compra del paso~2: gasta la
-venta, lee el UTxO plantado y le paga 2~ADA al vendedor. \texttt{buy} llama a \texttt{can\_buy},
+venta, lee el UTxO plantado, le paga 2~ADA al vendedor y le manda los 100~TKN al comprador. \texttt{buy} llama a \texttt{can\_buy},
 la lógica del validator, separada para poder llamarla desde los tests, como en el taller. Los
 UTxOs y las transacciones salen de \path{cardano/lib/fixtures.ak}, que comparten la venta
 vulnerable y la arreglada. El test afirma dos cosas. La primera es que el validator aprueba esa
@@ -379,7 +373,9 @@ let has_nft = assets.quantity_of(i.output.value, nft_policy, oracle_nft_name) ==
 at_oracle_address && has_nft
 \end{lstlisting}
 
-\noindent La pregunta es entonces qué impide que el atacante consiga ese NFT. Un token nativo se
+\noindent El chequeo de dirección quedó del vulnerable y es redundante: quien tuviera el NFT podría
+ponerlo en esa dirección con el datum que quisiera. Lo que autentica al UTxO es el token, no la
+dirección. La pregunta es entonces qué impide que el atacante consiga ese NFT. Un token nativo se
 identifica por su policy id, que es el hash del script que autoriza acuñarlo. El atacante puede
 acuñar un \texttt{"ORACLE"} con su propia policy, pero tiene otro policy id: es otro token. Con
 nuestro policy id solo se acuña si nuestra policy aprueba. Esa policy es \texttt{oracle\_nft.ak},
@@ -393,9 +389,10 @@ is_output_consumed? && (asset_name == oracle_nft_name)? && (quantity == 1)?
 Como un UTxO se gasta una sola vez, la policy aprueba en una única transacción de la historia,
 y ni siquiera el operador puede acuñar un segundo NFT. Eso limita a una transacción y no a una
 unidad, así que además exige que se acuñe un solo activo, con ese nombre y cantidad~1. El ejemplo
-de la documentación de Cardano~\cite{cardano-dev} solo chequea el consumo. La policy tiene siete
+de la documentación de Cardano~\cite{cardano-dev} solo chequea el consumo. La policy tiene cinco
 tests propios: el caso legítimo y los rechazos sin consumir \texttt{utxo\_ref}, con cantidad~2,
-con otro nombre, con dos nombres y al quemar (en la misma transacción y después).
+con otro nombre y con dos nombres. Quemar tampoco se puede, por los mismos chequeos: en la
+transacción de acuñado la cantidad tiene que ser 1, y después \texttt{utxo\_ref} ya está gastado.
 
 El PoC dado vuelta es \texttt{poc\_planted\_oracle\_is\_rejected}. Está marcado \texttt{fail}
 porque en Cardano rechazar una transacción es que el script falle, y el trace muestra la causa
@@ -469,8 +466,8 @@ Código y salidas: \url{https://github.com/bscaf/trabajo-final-smart-contracts}.
 del curso, desde la raíz del repo:
 \begin{lstlisting}[language=bash]
 podman run -it --rm -u root -v "$PWD":/curso:z curso-sc:amd64
-cd /curso/ethereum && forge test -vv        # 5 tests
-cd /curso/cardano  && aiken check           # 13 tests + 2 propiedades
+cd /curso/ethereum && forge test -vv        # 6 tests
+cd /curso/cardano  && aiken check           # 11 tests + 2 propiedades
 \end{lstlisting}
 Las salidas citadas se regeneran con \texttt{bash outputs/generate.sh} dentro de cada carpeta;
 cada archivo de \texttt{outputs/} empieza con el comando exacto que lo produjo.

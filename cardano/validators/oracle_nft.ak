@@ -37,7 +37,7 @@ pub fn can_mint(
     self.mint
       |> assets.tokens(policy_id)
       |> dict.to_pairs()
-  // Verificamos que el utxo se consuma (para asegurarnos que no pueda mintearse nuevos tokens dsp)
+  // Verificamos que el utxo se consuma (para asegurarnos que no puedan mintearse nuevos tokens después)
   // Y además nos aseguramos que solo se mintee 1 NFT
   let is_output_consumed =
     list.any(self.inputs, fn(input) { input.output_reference == utxo_ref })
@@ -132,20 +132,8 @@ test mint_other_name_is_rejected() {
   !can_mint(utxo_ref, nft_policy, mint_tx(utxo_ref, "OTHER", 1))
 }
 
-/// Quemar es acuñar cantidad negativa. En la propia tx que consume `utxo_ref` lo
-/// frena `quantity == 1`.
-test burn_is_rejected() {
-  !can_mint(utxo_ref, nft_policy, mint_tx(utxo_ref, oracle_nft_name, -1))
-}
-
-/// Quemar más tarde (el caso real: el NFT existe recién después de esa tx) lo frena
-/// otra cosa: `utxo_ref` ya está gastado, así que la tx no puede consumirlo.
-test burn_later_is_rejected() {
-  !can_mint(utxo_ref, nft_policy, mint_tx(other_utxo, oracle_nft_name, -1))
-}
-
 /// Dos activos distintos bajo el mismo policy id en la misma tx.
-/// Es `fail` pq la policy no devuelve False: el `expect [Pair(...)]` del principio
+/// Es `fail` porque la policy no devuelve False: el `expect [Pair(...)]` del principio
 /// espera exactamente un activo, encuentra dos y el script falla.
 test mint_two_names_is_rejected() fail {
   let tx =

@@ -34,18 +34,8 @@ run aiken-check.txt aiken check --seed=$SEED
 run cost.txt aiken check -m cost_ --trace-level silent
 
 # Punto 6, "antes": la misma propiedad contra el vulnerable, SIN la marca `fail`, para
-# ver el contraejemplo. Se corre sobre una copia temporal; el repo no se toca.
-TMP=$(mktemp -d)
-cp -r . "$TMP/cardano"
-sed -i 's/(a via attack()) fail {/(a via attack()) {/' "$TMP/cardano/validators/sale_vulnerable.ak"
-{
-    echo "# Corrido sobre una copia temporal de cardano/, con la marca \`fail\` quitada:"
-    echo "#   sed -i 's/(a via attack()) fail {/(a via attack()) {/' validators/sale_vulnerable.ak"
-    echo
-    (cd "$TMP/cardano" && tty_run aiken check -m "sale_vulnerable.{prop_}" --seed=$SEED)
-} > outputs/prop-vulnerable.txt
-echo "-> outputs/prop-vulnerable.txt"
-rm -rf "$TMP"
+# ver el contraejemplo (sobre una copia temporal; ver counterexample.sh).
+run prop-vulnerable.txt bash outputs/counterexample.sh
 
 # Punto 6, "después": la propiedad contra el fixed.
 run prop-fixed.txt aiken check -m "sale_fixed.{prop_}" --seed=$SEED

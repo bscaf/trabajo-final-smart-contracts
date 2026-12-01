@@ -69,7 +69,7 @@ abstract contract VaultTest is Test {
     // function test_RevertsWithoutValue() public {
     //     vm.prank(alice);
     //     // El selector de un error depende solo de su firma: es el mismo en los dos vaults.
-    //     vm.expectRevert(LibertifyVault.ZeroDeposit.selector);
+    //     vm.expectRevert(bytes4(keccak256("ZeroDeposit()")));
     //     vault.deposit(address(honest));
     // }
 }

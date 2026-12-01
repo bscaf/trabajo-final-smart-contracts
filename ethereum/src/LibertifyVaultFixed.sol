@@ -3,6 +3,8 @@ pragma solidity ^0.8.26;
 
 // =============================================================================================
 // LibertifyVaultFixed: LibertifyVault con un lock de reentrancy en `deposit` y en `exit`.
+// El bug está en `deposit`; en `exit` el lock es preventivo: en este modelo, reentrar por `exit`
+// durante el swap no le conviene al atacante, pero un cambio futuro podría hacerlo rentable.
 // El lock vive en transient storage para evitar costo de storage: se borra solo al terminar la transacción y
 // cada acceso cuesta 100 de gas: +345 en `deposit` y +276 en `exit` (outputs/gas-report.txt).
 
@@ -13,18 +15,14 @@ pragma solidity ^0.8.26;
 // través de su librería `TransientSlot`, y acá se escribe `tload`/`tstore` directo.
 
 // Por qué un lock y no CEI: Tenemos entendido que en el contrato original el resultado de las shares dependen de
-// `returnAmount`, lo que devuelve la llamada externa. Por eso decidimos usar un lock directamente: impide que alguien entre entre la foto de
+// `returnAmount`, lo que devuelve la llamada externa. Por eso decidimos usar un lock directamente: impide que alguien se meta entre la foto de
 // `nav` y la lectura de `totalSupply`.
 //
 // El único cambio respecto de LibertifyVault es el modificador `nonReentrant`.
 //
-// Lo que el lock no nos protege: las vistas. Durante el swap, el saldo del vault ya no incluye el
-// depósito pero `totalSupply` todavía no cambió, así que el valor de una share se ve más bajo
-// de lo que es. Un protocolo externo que lo lea en ese momento (read-only reentrancy) ve un
-// precio falso. Acá no hay ninguna vista de precio, pero un vault real la tendría.
 // =============================================================================================
 
-import {IRouter} from "./LibertifyVault.sol";
+import {IRouter} from "./IRouter.sol";
 
 contract LibertifyVaultFixed {
     IRouter public immutable router;
@@ -56,7 +54,7 @@ contract LibertifyVaultFixed {
     error TransferFailed();
     error ReentrantCall(); // FIX
 
-    /// FIX: si alguien vuelve a entrar mientras `deposit` o `exit` están en curso, revierte..
+    /// FIX: si alguien vuelve a entrar mientras `deposit` o `exit` están en curso, revierte.
     modifier nonReentrant() {
         uint256 locked;
         assembly {

@@ -6,31 +6,21 @@ Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest p
 'forge build --build-info --deny never src/LibertifyVaultFixed.sol' running (wd: /curso/ethereum)
 INFO:Detectors:
 Detector: incorrect-equality
-LibertifyVault.deposit(address) (src/LibertifyVault.sol#46-59) uses a dangerous strict equality:
-	- (supply == 0) (src/LibertifyVault.sol#55)
-LibertifyVaultFixed.deposit(address) (src/LibertifyVaultFixed.sol#82-94) uses a dangerous strict equality:
-	- (supply == 0) (src/LibertifyVaultFixed.sol#90)
+LibertifyVaultFixed.deposit(address) (src/LibertifyVaultFixed.sol#80-92) uses a dangerous strict equality:
+	- (supply == 0) (src/LibertifyVaultFixed.sol#88)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
 INFO:Detectors:
 Detector: reentrancy-benign
-Reentrancy in LibertifyVault.deposit(address) (src/LibertifyVault.sol#46-59):
+Reentrancy in LibertifyVaultFixed.deposit(address) (src/LibertifyVaultFixed.sol#80-92):
 	External calls:
-	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVault.sol#52)
+	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVaultFixed.sol#85)
 	State variables written after the call(s):
-	- balanceOf[msg.sender] += shares (src/LibertifyVault.sol#58)
-	- totalSupply = supply + shares (src/LibertifyVault.sol#57)
-Reentrancy in LibertifyVaultFixed.deposit(address) (src/LibertifyVaultFixed.sol#82-94):
-	External calls:
-	- returnAmount = router.swap{value: msg.value}(executor) (src/LibertifyVaultFixed.sol#87)
-	State variables written after the call(s):
-	- balanceOf[msg.sender] += shares (src/LibertifyVaultFixed.sol#93)
-	- totalSupply = supply + shares (src/LibertifyVaultFixed.sol#92)
+	- balanceOf[msg.sender] += shares (src/LibertifyVaultFixed.sol#91)
+	- totalSupply = supply + shares (src/LibertifyVaultFixed.sol#90)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities-3
 INFO:Detectors:
 Detector: low-level-calls
-Low level call in LibertifyVault.exit() (src/LibertifyVault.sol#62-71):
-	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVault.sol#69)
-Low level call in LibertifyVaultFixed.exit() (src/LibertifyVaultFixed.sol#96-105):
-	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVaultFixed.sol#103)
+Low level call in LibertifyVaultFixed.exit() (src/LibertifyVaultFixed.sol#94-103):
+	- (ok,None) = msg.sender.call{value: amount}() (src/LibertifyVaultFixed.sol#101)
 Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#low-level-calls
-INFO:Slither:src/LibertifyVaultFixed.sol analyzed (3 contracts with 102 detectors), 6 result(s) found
+INFO:Slither:src/LibertifyVaultFixed.sol analyzed (2 contracts with 102 detectors), 3 result(s) found

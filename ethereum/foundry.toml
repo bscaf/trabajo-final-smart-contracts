@@ -9,6 +9,8 @@ dynamic_test_linking = false
 
 [fuzz]
 runs = 256
+# Semilla fija: así los montos del fuzz (y el gas promedio) no cambian entre corridas.
+seed = "0x2a"
 
 [invariant]
 runs = 256

@@ -1,7 +1,9 @@
-# Corrido sobre una copia temporal de cardano/, con la marca `fail` quitada:
+$ bash outputs/counterexample.sh
+
+# Copia temporal de cardano/, con la marca `fail` quitada:
 #   sed -i 's/(a via attack()) fail {/(a via attack()) {/' validators/sale_vulnerable.ak
 
-$ aiken check -m sale_vulnerable.{prop_} --seed=42
+$ aiken check -m "sale_vulnerable.{prop_}" --seed=42
 
     Compiling trabajo-final/cardano 0.0.0 (.)
     Compiling aiken-lang/stdlib v3.1.0 (./build/packages/aiken-lang-stdlib)
@@ -9,7 +11,7 @@ $ aiken check -m sale_vulnerable.{prop_} --seed=42
    Collecting test *prop_* within module(s): *sale_vulnerable*
       Testing ...
   Simplifying counterexample from 6 choices
-   Simplified counterexample in 30ms after 68 steps
+   Simplified counterexample in 32ms after 68 steps
 
     ┍━ sale_vulnerable ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     │ FAIL [after 1 test] prop_planted_oracle_does_not_set_price

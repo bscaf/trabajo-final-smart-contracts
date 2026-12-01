@@ -3,9 +3,9 @@ $ forge test --match-path test/LibertifyVaultFixed.t.sol --match-test test_Explo
 No files changed, compilation skipped
 
 Ran 1 test for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] test_Exploit_FailsAgainstFix() (gas: 468213)
+[PASS] test_Exploit_FailsAgainstFix() (gas: 467932)
 Traces:
-  [508013] LibertifyVaultFixedTest::test_Exploit_FailsAgainstFix()
+  [507732] LibertifyVaultFixedTest::test_Exploit_FailsAgainstFix()
     ├─ [0] VM::prank(alice: [0x328809Bc894f92807417D2dAD6b7C998c1aFdac6])
     │   └─ ← [Return]
     ├─ [81713] LibertifyVaultFixed::deposit{value: 100000000000000000000}(HonestExecutor: [0xF62849F9A0B5Bf2913b396098F7c7019b51A820a])
@@ -40,6 +40,6 @@ Traces:
     │   └─ ← [Return] 100000000000000000000 [1e20]
     └─ ← [Stop]
 
-Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.19ms (283.23µs CPU time)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 1.87ms (449.92µs CPU time)
 
-Ran 1 test suite in 15.87ms (1.19ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+Ran 1 test suite in 26.63ms (1.87ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)

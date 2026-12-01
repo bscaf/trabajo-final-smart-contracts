@@ -17,18 +17,9 @@ pragma solidity ^0.8.26;
 //   - ETH en vez de dos tokens ERC-20. Nos pareció que no iba al caso
 //   - Debido a esto, no necesitamos un oráculo para conocer el net asset value (nav): `nav` ahora es el saldo de ETH del vault.
 
-
-// Fuera de alcance (otros bugs que están presentes pero no consideramos, porque no es el foco del del ejemplo):
-//   - `receive()` acepta ETH de cualquiera, y `nav` es el saldo: una donación mueve el valor de
-//     las shares (el inflation attack del primer depositante, E5 del catálogo).
-//   - `exit` con `totalSupply == 0` divide por cero y revierte.
 // =============================================================================================
 
-/// El router externo (1inch en el original). Tiene dirección fija, pero le pasa los fondos y el
-/// control a quien le digan, y devuelve cuánto le mandó de vuelta al vault.
-interface IRouter {
-    function swap(address executor) external payable returns (uint256 returnAmount);
-}
+import {IRouter} from "./IRouter.sol";
 
 contract LibertifyVault {
     IRouter public immutable router;
@@ -46,9 +37,9 @@ contract LibertifyVault {
     function deposit(address executor) external payable returns (uint256 shares) {
         if (msg.value == 0) revert ZeroDeposit();
 
-        uint256 nav = address(this).balance - msg.value; // (1) foto ANTES, sin este depósito (para emular cómo Libertify no lo tenía en cuenta)
+        uint256 nav = address(this).balance - msg.value; // (1) foto ANTES, sin este depósito (como en Libertify: es lo correcto, el bug es cuándo se lee totalSupply)
 
-        // Simplificamos un poco la llamada, originalmente es el calldatta y lo decodifica el router
+        // Simplificamos un poco la llamada, originalmente es el calldata y lo decodifica el router
         uint256 returnAmount = router.swap{value: msg.value}(executor); // (2) LLAMADA EXTERNA
 
         uint256 supply = totalSupply; // (3) se lee DESPUÉS: si alguien entró, ya cambió

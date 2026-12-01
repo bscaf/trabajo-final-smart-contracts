@@ -1,19 +1,23 @@
 $ forge test --gas-report
 
-Compiling 25 files with Solc 0.8.26
-Solc 0.8.26 finished in 748.43ms
+Compiling 28 files with Solc 0.8.26
+Solc 0.8.26 finished in 1.72s
 Compiler run successful!
 
-Ran 3 tests for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
-[PASS] testFuzz_Exploit_AlwaysReverts(uint256,uint256) (runs: 256, μ: 600676, ~: 601272)
-[PASS] test_Exploit_FailsAgainstFix() (gas: 622695)
-[PASS] test_TwoDepositsInSameTxWork() (gas: 441330)
-Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 24.95ms (25.18ms CPU time)
+Ran 2 tests for test/LibertifyVaultFixed.t.sol:LibertifyVaultFixedTest
+[PASS] test_Exploit_FailsAgainstFix() (gas: 622414)
+[PASS] test_TwoDepositsInSameTxWork() (gas: 441263)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 2.50ms (1.54ms CPU time)
 
 Ran 2 tests for test/LibertifyVault.t.sol:LibertifyVaultTest
-[PASS] testFuzz_Exploit_AlwaysProfits(uint256,uint256) (runs: 256, μ: 664463, ~: 665057)
+[PASS] testFuzz_Exploit_AlwaysProfits(uint256,uint256) (runs: 256, μ: 664291, ~: 665049)
 [PASS] test_Exploit_ReentrancyMintsExtraShares() (gas: 661462)
-Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 33.12ms (32.72ms CPU time)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 51.82ms (51.38ms CPU time)
+
+Ran 2 tests for test/LibertifyVaultReordered.t.sol:LibertifyVaultReorderedTest
+[PASS] testFuzz_Exploit_NeverProfits(uint256,uint256) (runs: 256, μ: 664663, ~: 665418)
+[PASS] test_Exploit_DoesNotProfit() (gas: 661506)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 55.35ms (55.22ms CPU time)
 
 ╭------------------------------------------------+-----------------+--------+--------+--------+---------╮
 | src/LibertifyVault.sol:LibertifyVault Contract |                 |        |        |        |         |
@@ -44,10 +48,26 @@ Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 33.12ms (32.72ms CP
 |----------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | balanceOf                                                |            2802 |   2802 |   2802 |   2802 |       1 |
 |----------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| deposit                                                  |          103145 | 103145 | 103145 | 103145 |     258 |
+| deposit                                                  |          103145 | 103145 | 103145 | 103145 |       1 |
 |----------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | exit                                                     |           31844 |  31844 |  31844 |  31844 |       1 |
 ╰----------------------------------------------------------+-----------------+--------+--------+--------+---------╯
+
+╭------------------------------------------------------------------+-----------------+--------+--------+--------+---------╮
+| src/LibertifyVaultReordered.sol:LibertifyVaultReordered Contract |                 |        |        |        |         |
++=========================================================================================================================+
+| Deployment Cost                                                  | Deployment Size |        |        |        |         |
+|------------------------------------------------------------------+-----------------+--------+--------+--------+---------|
+|                                                           481804 |            2293 |        |        |        |         |
+|------------------------------------------------------------------+-----------------+--------+--------+--------+---------|
+|                                                                  |                 |        |        |        |         |
+|------------------------------------------------------------------+-----------------+--------+--------+--------+---------|
+| Function Name                                                    | Min             | Avg    | Median | Max    | # Calls |
+|------------------------------------------------------------------+-----------------+--------+--------+--------+---------|
+| deposit                                                          |          102913 | 102913 | 102913 | 102913 |     258 |
+|------------------------------------------------------------------+-----------------+--------+--------+--------+---------|
+| exit                                                             |           31568 |  31568 |  31568 |  31568 |     258 |
+╰------------------------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 ╭---------------------------------------------------------+-----------------+--------+--------+--------+---------╮
 | test/LibertifyVaultFixed.t.sol:DoubleDepositor Contract |                 |        |        |        |         |
@@ -74,8 +94,8 @@ Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 33.12ms (32.72ms CP
 |-----------------------------------------------------------------+-----------------+--------+--------+--------+---------|
 | Function Name                                                   | Min             | Avg    | Median | Max    | # Calls |
 |-----------------------------------------------------------------+-----------------+--------+--------+--------+---------|
-| attack                                                          |          102548 | 133736 | 133704 | 164860 |     516 |
+| attack                                                          |          102596 | 164833 | 164860 | 165086 |     517 |
 ╰-----------------------------------------------------------------+-----------------+--------+--------+--------+---------╯
 
 
-Ran 2 test suites in 65.82ms (58.07ms CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)
+Ran 3 test suites in 135.85ms (109.67ms CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)
